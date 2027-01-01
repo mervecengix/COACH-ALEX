@@ -11,14 +11,14 @@ const DAY=864e5;
 
 // ─── Veri. Anahtar adları ve biçimleri eski sürümle aynı, kayıtlar olduğu gibi açılır.
 const ALEX0={turns:0,corrections:0,totalScore:0,xp:0,level:1},KEYS0={groq:'',el:'',voice:''};
-const S={vocab:[],alex:{...ALEX0},reading:{count:0,wordsSaved:0},keys:{...KEYS0},profile:null,words:[],annot:{},chat:[]};
+const S={vocab:[],alex:{...ALEX0},reading:{count:0,wordsSaved:0},keys:{...KEYS0},profile:null,words:[],annot:{},chat:[],videos:[]};
 function load(){
   S.vocab=read('ea_v',[]);S.alex={...S.alex,...read('ea_a',{})};S.reading={...S.reading,...read('ea_r',{})};
-  S.keys={...S.keys,...read('ea_k',{})};S.profile=read('ea_lp',null);S.words=read('ea_df',[]);S.annot=read('ea_annot',{});S.chat=read('ea_chat',[]);
+  S.keys={...S.keys,...read('ea_k',{})};S.profile=read('ea_lp',null);S.words=read('ea_df',[]);S.annot=read('ea_annot',{});S.chat=read('ea_chat',[]);S.videos=read('ea_vid',[]);
 }
 function store(){
   write('ea_v',S.vocab);write('ea_a',S.alex);write('ea_r',S.reading);write('ea_k',S.keys);write('ea_lp',S.profile);
-  write('ea_df',S.words);write('ea_annot',S.annot);write('ea_chat',S.chat);
+  write('ea_df',S.words);write('ea_annot',S.annot);write('ea_chat',S.chat);write('ea_vid',S.videos);
 }
 function save(){store();markDirty();}
 // Eski kayıtları yeni düzene getirir, hiçbir şeyi silmez: "My Words" listesi bahçeye taşınır,
@@ -44,7 +44,7 @@ function addWord(word,meaning,more){
 }
 // Bilinmeyen kelimeyi tohum olarak eker
 function plant(word,meaning,more){
-  const w=newWord(word,meaning,more);S.words.push(w);
+  const w=newWord(word,meaning,{...more,...(route.p==='video'&&player?{vid:route.s,at:now()}:{})});S.words.push(w);
   S.reading.known=(S.reading.known||[]).filter(k=>k!==w.word.toLowerCase());
   bump('k');return w;
 }
@@ -89,17 +89,17 @@ function bump(k){
 // ─── Yapay zekâ. Ayarlardaki tek kutuya hangi anahtar girilirse o servis kullanılır; servis anahtarın başından anlaşılır.
 // Bir model kapatılırsa yalnızca `model` satırı değişir.
 const openaiLike=(name,url,model,more)=>({name,
-  req:(key,sys,msgs,stream)=>[url,{Authorization:'Bearer '+key},{model,messages:[{role:'system',content:sys},...msgs],stream,max_completion_tokens:2048,reasoning_effort:'low',...more}],
+  req:(key,sys,msgs,stream)=>[url,{Authorization:'Bearer '+key},{model,messages:[{role:'system',content:sys},...msgs.map(({role,content})=>({role,content}))],stream,max_completion_tokens:msgs.some(m=>m.long)?3500:2048,reasoning_effort:'low',...more}],
   text:d=>(d.choices?.[0]?.delta||d.choices?.[0]?.message)?.content});
 const AIS=[
   [/^gsk_/,openaiLike('Groq','https://api.groq.com/openai/v1/chat/completions','openai/gpt-oss-120b',{include_reasoning:false})],
   [/^sk-ant-/,{name:'Claude',
     req:(key,sys,msgs,stream)=>['https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      {model:'claude-haiku-5-5',max_tokens:4096,system:sys,messages:msgs,stream,output_config:{effort:'low'}}],
+      {model:'claude-haiku-5-5',max_tokens:4096,system:sys,messages:msgs.map(({role,content})=>({role,content})),stream,output_config:{effort:'low'}}],
     text:d=>{if((d.stop_reason||d.delta?.stop_reason)==='refusal')throw new Error('Claude bu mesaja cevap vermedi, başka türlü yaz');return d.delta?.text||d.content?.filter(x=>x.type==='text').map(x=>x.text).join('');}}],
-  [/^(AIza|AQ\.)/,{name:'Gemini',
+  [/^(AIza|AQ\.)/,{name:'Gemini',video:true,
     req:(key,sys,msgs,stream)=>['https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:'+(stream?'streamGenerateContent?alt=sse':'generateContent'),{'x-goog-api-key':key},
-      {systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:4096,thinkingConfig:{thinkingLevel:'low'}}}],
+      {systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[...(m.video?[{file_data:{file_uri:m.video}}]:[]),{text:m.content}]})),generationConfig:{maxOutputTokens:msgs.some(m=>m.long)?8192:4096,thinkingConfig:{thinkingLevel:'low'},...(msgs.some(m=>m.video)?{mediaResolution:'MEDIA_RESOLUTION_LOW'}:{})}}],
     text:d=>d.candidates?.[0]?.content?.parts?.filter(x=>!x.thought).map(x=>x.text||'').join('')}],
   [/^sk-/,openaiLike('ChatGPT','https://api.openai.com/v1/chat/completions','gpt-5.4-mini')]
 ];
@@ -129,7 +129,7 @@ async function ai(msgs,sys,onText){
   }
   return full;
 }
-const aiJson=async(msg,sys)=>{const t=await ai([{role:'user',content:msg}],sys);return JSON.parse(t.replace(/```json|```/g,'').trim());};
+const aiJson=async(msg,sys,more)=>{const t=await ai([{role:'user',content:msg,...more}],sys);return JSON.parse(t.replace(/```json|```/g,'').trim());};
 
 // ─── Ses
 let speaking=null;
@@ -239,7 +239,7 @@ function answerHtml(p){
   ${p.task?`<div class="note"><b>Sıra sende</b><p class="tap">${taps(p.task)}</p></div>`:''}`;
 }
 // Dokunulabilir kelimeler: bilinmeyene dokununca anlamı çıkar ve bahçeye ekilir
-const taps=t=>t.replace(/\*\*/g,'').split(/(\p{L}[\p{L}'’-]*)/u).map((w,i)=>i%2?`<i>${esc(w)}</i>`:esc(w).replace(/\n/g,'<br>')).join('');
+const taps=(t,mine)=>t.replace(/\*\*/g,'').split(/(\p{L}[\p{L}'’-]*)/u).map((w,i)=>i%2?`<i${mine?.has(w.toLowerCase())?' class="mine-w"':''}>${esc(w)}</i>`:esc(w).replace(/\n/g,'<br>')).join('');
 const know=v=>`<div class="row know"><button class="link" data-a="keep" data-v="${esc(JSON.stringify(v))}">Bilmiyordum, ek</button><button class="link soft" data-a="known" data-v="${esc(v[0])}">Biliyorum</button></div>`;
 // Kelime sohbette doğru kullanılırsa ve sırası geldiyse o da büyür
 function growUsed(text,fixes){
@@ -346,7 +346,7 @@ bugun(){
     [(d.k||0)>=3,'3 yeni kelime yakala',`${Math.min(d.k||0,3)}/3, takıldığın kelimeye dokun`,(d.k||0)<3&&d.r?'#kelimeler/kesfet':'#oku/'+i],
     [d.a>=3,'Alex ile konuş',d.a>=3?'3 cevap yazdın':p?.currentTopic?`Konu: ${p.currentTopic.replace(/ \(.*/,'')}`:`${d.a}/3 cevap`,'#alex'],
     d.r?[true,'Oku',`Bugün ${d.r} metin okudun`,'#oku']:[false,`Oku: ${PASSAGES[i].title}`,`${PASSAGES[i].level}, ${PASSAGES[i].words} kelime`,'#oku/'+i],
-    [d.l>=5,'Dikte',`${Math.min(d.l,5)}/5 cümle`,'#oku/dikte']];
+    [d.l>=5||d.v>0,'Dikte yap ya da video izle',d.v?'Bugün video izledin':`${Math.min(d.l,5)}/5 cümle`,S.videos.length?'#video':'#oku/dikte']];
   const next=steps.find(s=>!s[0]);
   return `<div class="spread"><section>
     <p class="hand date">${new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</p><h1>Bugünkü ders</h1>
@@ -392,6 +392,7 @@ oku(){
   const done=S.reading.done||[];
   return top+`<h1>Okuma metinleri</h1><ul class="list">${PASSAGES.map((p,i)=>`<li><a href="#oku/${i}"><b>${esc(p.title)}</b><small>${p.level}, ${p.words} kelime</small></a>${done.includes(p.title)?'<span class="redpen">okudum</span>':''}</li>`).join('')}</ul><a class="btn" href="#oku/yeni">Yeni metin</a>`;
 }};
+V.video=()=>{const v=S.videos.find(x=>x.id===route.s);return v?watchHtml(v):videosHtml();};
 const SUB={alex:[['','Konuş'],['ceviri','Çeviri'],['telaffuz','Telaffuz']],kelimeler:[['','Bahçem'],['tekrar','Tekrar'],['ogrendim','Öğrendim'],['kesfet','Keşfet'],['ekle','Ekle']],oku:[['','Metinler'],['dinle','Dinle'],['dikte','Dikte'],['tekrarla','Sesli tekrar']]};
 function tipsHtml(){
   const t=S.reading.tips;if(t?.d!==today())return '<p class="dim">Alex sana birkaç ifade seçiyor…</p>';
@@ -416,7 +417,7 @@ function siftHtml(i){
 function wordList(q,learned){
   q=q.toLowerCase();const l=S.words.filter(w=>(w.stage===FLOWER)===!!learned&&(!q||w.word.toLowerCase().includes(q)||w.meaning.toLowerCase().includes(q))).slice().reverse();
   if(!l.length)return '<p>Bu aramaya uyan kelime yok.</p>';
-  return `<ul class="list words">${l.slice(0,200).map(w=>{const d=Math.ceil((w.due-Date.now())/DAY);return`<li><details><summary>${drawing(w.stage)}<b class="hand">${esc(w.word)}</b><span>${esc(w.meaning)}</span><small>${d<=0?'bugün':d+' gün sonra'}</small></summary>${w.def?`<p>${esc(w.def)}</p>`:''}${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}<div class="row"><button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button><button class="link red" data-a="drop" data-v="${w.id}">Sil</button></div></details></li>`;}).join('')}</ul>${l.length>200?`<p class="dim">İlk 200 kelime görünüyor, gerisi için ara.</p>`:''}`;
+  return `<ul class="list words">${l.slice(0,200).map(w=>{const d=Math.ceil((w.due-Date.now())/DAY);return`<li><details><summary>${drawing(w.stage)}<b class="hand">${esc(w.word)}</b><span>${esc(w.meaning)}</span><small>${d<=0?'bugün':d+' gün sonra'}</small></summary>${w.def?`<p>${esc(w.def)}</p>`:''}${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}<div class="row"><button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button>${w.vid?`<a class="link" href="#video/${w.vid}/${w.at||0}">Videoda dinle</a>`:''}<button class="link red" data-a="drop" data-v="${w.id}">Sil</button></div></details></li>`;}).join('')}</ul>${l.length>200?`<p class="dim">İlk 200 kelime görünüyor, gerisi için ara.</p>`:''}`;
 }
 let R=null,Q=null;
 // Çiçekler ara sıra gelir: bir tekrarda en çok 5 tane
@@ -476,7 +477,7 @@ function bubble(el,html){
   const b=document.createElement('div');b.id='pop';b.innerHTML=html;document.body.append(b);
   const r=el.getBoundingClientRect(),w=Math.min(320,innerWidth-32);b.style.width=w+'px';
   b.style.left=Math.max(16,Math.min(r.left,innerWidth-w-16))+scrollX+'px';
-  b.style.top=(r.bottom+b.offsetHeight+90>innerHeight&&r.top>b.offsetHeight+70?r.top-b.offsetHeight-8:r.bottom+8)+scrollY+'px';
+  b.style.top=(route.p!=='video'&&r.bottom+b.offsetHeight+90>innerHeight&&r.top>b.offsetHeight+70?r.top-b.offsetHeight-8:r.bottom+8)+scrollY+'px';
   return b;
 }
 let caught=[]; // bu metinde ekilen kelimeler
@@ -496,11 +497,130 @@ async function wordPop(el){
   if(!d?.tr){const f=lookup(t);if(f)d={w:f[0],tr:f[1]};}
   if(!d?.tr)return bubble(el,`<b class="hand">${esc(t)}</b><p>${esc(err||'Bu kelimenin anlamı için yapay zekâ anahtarı gerekli.')}</p><div class="row">${hear(t)}${aiReady()?'':'<button class="link" data-a="settings">Anahtarı gir</button>'}</div>`);
   w=d.w||t;const old=findWord(w);if(old)return again(old);
-  const n=plant(w,d.tr,{def:d.def||'',ex:d.ex||''});caught.push(n);if(el.closest('.sen'))el.classList.add('mine-w');
+  const n=plant(w,d.tr,{def:d.def||'',ex:d.ex||''});caught.push(n);if(el.closest('.sen,.line'))el.classList.add('mine-w');
   show(w,d.tr,d.def,`<p class="grown">${drawing(0)}Bahçene ekildi</p><div class="row">${hear(w)}${useIt(w)}<button class="link soft" data-a="unplant" data-v="${n.id}">Biliyordum, çıkar</button></div>`);
 }
 const useIt=w=>aiReady()?`<button class="link" data-a="useIt" data-v="${esc(w)}">Alex'le kullan</button>`:'';
 const quizBox=qs=>qs.map((q,i)=>`<fieldset class="q"><legend>${i+1}. ${esc(q.q)}</legend><div class="opts">${q.opts.map(o=>`<button data-a="pickQ" data-v="${i}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div><p class="redpen" hidden></p></fieldset>`).join('');
+
+// ─── Video. Oynatıcı YouTube'un kendi gömülü oynatıcısıdır; video indirilmez, oynatıcının önüne bir şey konmaz.
+// YouTube altyazı metnini uygulamalara vermez (captions.download yalnızca video sahibine açık). Kelimeler üç yoldan gelir:
+// izlerken yazılan kelime, yapıştırılan döküm, ya da Gemini anahtarıyla videonun kendisi.
+let player=null,ticker,lines=[];
+const now=()=>{try{return Math.floor(player.getCurrentTime())||0;}catch{return 0;}};
+const clock=t=>`${t>=3600?(t/3600|0)+':'+String((t%3600)/60|0).padStart(2,'0'):t/60|0}:${String(t%60|0).padStart(2,'0')}`;
+const secs=t=>String(t||'').split(':').reduce((a,x)=>a*60+(+x||0),0);
+const vidId=u=>u.trim().match(/(?:[?&]v=|youtu\.be\/|\/(?:shorts|live|embed)\/)([\w-]{11})/)?.[1]||u.trim().match(/^[\w-]{11}$/)?.[0];
+const WATCH={A2:[['Yavaş İngilizce günlük vlog','slow english vlog for beginners'],['Kısa ve kolay hikâyeler','easy english short stories'],['Sokak röportajı, kolay','easy english street interview']],
+  B1:[['Günlük hayat vlogları','day in my life vlog english'],['Sokak röportajları','easy english street interviews'],['Dizilerden phrasal verb','phrasal verbs from tv series']],
+  B2:[['Arkadaş sohbeti podcastleri','casual english conversation podcast'],['Stand-up, temiz mizah','clean stand up comedy english'],['Kısa belgeseller','short documentary english']],
+  C1:[['Talk show sohbetleri','talk show interview funny story'],['Hızlı ve doğal konuşma','native english fast conversation'],['Tartışma programları','english debate discussion']]};
+function videosHtml(){
+  const lv=WATCH[S.profile?.level]?S.profile.level:'B1';
+  return `<div class="spread"><section><h1>Video</h1><label for="yt">YouTube bağlantısı</label><input id="yt" class="field" type="url" autocomplete="off" placeholder="https://youtu.be/…" data-enter="openVideo"><button class="btn" data-a="openVideo">Burada izle</button>
+  ${S.videos.length?`<h2>Videolarım</h2><ul class="list vids">${S.videos.map(v=>{const n=S.words.filter(w=>w.vid===v.id).length;return`<li><a href="#video/${v.id}"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" width="96" height="54" loading="lazy"><span><b>${esc(v.title||'YouTube videosu')}</b><small>${[v.done?'izledin':v.pos?clock(v.pos)+' kaldığın yer':'yeni',n?n+' kelime':''].filter(Boolean).join(', ')}</small></span></a><button class="link soft" data-a="dropVideo" data-v="${v.id}">Kaldır</button></li>`;}).join('')}</ul>`:''}</section>
+  <section><h2>Ne izlesen?</h2><p>Seviyene göre birkaç arama. Beğendiğin videonun bağlantısını kopyalayıp buraya yapıştır.</p><ul class="list">${WATCH[lv].map(([t,q])=>`<li><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><b>${t}</b><small>${q}</small></a></li>`).join('')}</ul></section></div>`;
+}
+function watchHtml(v){
+  return `<div class="head"><a class="link" href="#video">Videolarım</a><a class="link soft" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">YouTube'da aç</a></div>
+  <div class="watch"><div class="screen"><div id="player"></div></div><div><p id="vErr" class="redpen" role="alert"></p><div id="vq" aria-live="polite">${askHtml(v)}</div></div></div>
+  <div class="spread"><section><h2>Takıldığın kelime</h2><label for="vw">Duyduğunu yaz, anlamını bulup bahçene ekeyim</label><input id="vw" class="field hand" autocapitalize="off" autocomplete="off" spellcheck="false" data-enter="catchWord"><button class="btn" data-a="catchWord">Bahçeme ek</button><div id="vc">${caughtHtml(v)}</div>
+  <div class="row"><button class="btn ghost" data-a="watched">İzledim</button>${aiReady()?'<button class="link" data-a="talkVideo">Alex\'le konuş</button>':''}</div></section>
+  <section id="vp">${phrasesHtml(v)}</section></div><section id="vt">${scriptHtml(v)}</section>`;
+}
+const caughtHtml=v=>{const l=S.words.filter(w=>w.vid===v.id).reverse();return l.length?`<ul class="caught">${l.map(w=>`<li>${drawing(w.stage)}<span class="hand">${esc(w.word)}: ${esc(w.meaning)}</span><button class="link" data-a="jump" data-v="${w.at||0}">${clock(w.at||0)}</button></li>`).join('')}</ul>`:'';};
+const canRead=v=>aiReady()&&(v.text||aiOf(aiKey())?.video); // Alex videoda ne dendiğini bilebilir mi
+function phrasesHtml(v){
+  const l=(v.phr||[]).filter(x=>!findWord(x[0])&&!isKnown(x[0]));
+  if(!l.length)return v.phr?'<h2>Bu videodan ifadeler</h2><p>Buradaki ifadelerin hepsine baktın.</p>':'';
+  return `<h2>Bu videodan ifadeler</h2>${l.map(x=>`<div class="tip"><p class="hand"><mark>${esc(x[0])}</mark>: ${esc(x[1])}</p><p>${esc(x[2])}</p><div class="row know"><button class="link" data-a="keep" data-v="${esc(JSON.stringify(x))}">Bilmiyordum, ek</button><button class="link soft" data-a="known" data-v="${esc(x[0])}">Biliyorum</button>${x[3]?`<button class="link soft" data-a="jump" data-v="${Math.max(0,x[3]-2)}">${clock(x[3])}</button>`:''}</div></div>`).join('')}`;
+}
+// Alex'in soruları. Cevabı videoda söylenince video durur ve soru sorulur.
+let asking=-1,prep='',prepErr='';
+function askHtml(v){
+  const q=v.qs?.[asking];
+  if(q)return `<div class="ask-v"><p class="dim">Alex soruyor, ${asking+1}/${v.qs.length}</p><p class="mean">${esc(q.q)}</p><div class="opts">${q.opts.map(o=>`<button data-a="ansV" data-v="${esc(o)}"${q.a!==undefined?' disabled':''} class="${q.a!==undefined?(o===q.ans?'ok':o===q.a?'bad':''):''}">${esc(o)}</button>`).join('')}</div>${q.a!==undefined?`<p class="redpen">${q.a===q.ans?'Doğru! ':''}${esc(q.exp||'')}</p><div class="row"><button class="btn" data-a="goOn">Videoya devam</button>${q.a!==q.ans&&q.t?`<button class="link" data-a="again20" data-v="${Math.max(0,q.t-15)}">Orayı yeniden izle</button>`:''}</div>`:''}</div>`;
+  if(prep===v.id)return '<p class="alex dim">Alex videoya bakıp sorularını hazırlıyor, sen izlemeye başla…</p>';
+  if(!canRead(v))return `<p>Alex'in sana soru sorabilmesi için videoda ne dendiğini bilmesi gerekiyor. ${aiReady()?'Aşağıya videonun dökümünü yapıştır':'Ayarlardan yapay zekâ anahtarını gir, sonra aşağıya videonun dökümünü yapıştır'}. Gemini anahtarı videoyu kendisi izleyebildiği için döküm istemez.</p>${aiReady()?'':'<button class="link" data-a="settings">Anahtarı gir</button>'}`;
+  if(prepErr)return `<p class="redpen">${esc(prepErr)}</p><button class="btn ghost" data-a="prepare">Yeniden dene</button>`;
+  if(!v.qs)return '';
+  const left=v.qs.filter(x=>x.a===undefined).length,right=v.qs.filter(x=>x.a===x.ans).length;
+  return left?`<div class="row"><p>${left} soru hazır. Video ilerledikçe durdurup soracağım.</p><button class="link" data-a="askNow">Şimdi sor</button></div>`:`<div class="row"><p class="redpen">${right}/${v.qs.length} doğru!</p><button class="link" data-a="prepare">Yeni sorular sor</button></div>`;
+}
+const drawAsk=()=>{const v=thisVideo();if(v&&$('#vq'))$('#vq').innerHTML=askHtml(v);};
+function ask(v,i){
+  asking=i;try{player?.pauseVideo?.();}catch{}
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  drawAsk();scrollTo({top:0,behavior:'smooth'});
+}
+async function prepare(v){
+  if(prep||!canRead(v))return;
+  prep=v.id;prepErr='';asking=-1;drawAsk();
+  try{
+    const at=now(),from=v.text&&v.qs?lines.filter(l=>l.at===null||l.at>=at-30):[],src=v.text?(from.length?from:lines).map(l=>(l.at===null?'':clock(l.at)+' ')+l.text).join('\n').slice(0,12000):'';
+    const skip=(v.phr||[]).map(p=>p[0]),old=(v.qs||[]).map(q=>q.q);
+    const d=await aiJson(`Level: ${S.profile?.level||'B1'}\nExpressions to skip: ${[...skip,...(S.reading.known||[]).slice(-40),...S.words.slice(-60).map(w=>w.word)].join(', ')||'-'}${old.length?'\nQuestions already asked: '+old.join(' | '):''}${src?'\nTranscript:\n'+src:''}`,
+      `You are Alex, a friend helping a Turkish learner watch an English video. Use ONLY what is really said or shown in it; never guess from the title. Return ONLY JSON:
+{"qs":[{"t":"MM:SS right after the answer is said, or empty if unknown","q":"question in simple, friendly English","opts":["3 short options"],"ans":"exact text of the correct option","exp":"one short, friendly Turkish sentence: what was said there"}],"phr":[{"w":"expression in base form","tr":"short Turkish meaning in this video","ex":"a new short example sentence of your own","t":"MM:SS when it is said, or empty"}]}
+qs: 6 questions in video order, spread over the whole video. Mix what happened, why, how the speaker feels, and what an everyday expression used there means. No grammar questions.
+phr: 6 everyday expressions really said in it, mostly phrasal verbs and fixed phrases.
+If you cannot tell what is said, return {"qs":[],"phr":[]}. No markdown.`,{long:1,...(v.text?{}:{video:'https://www.youtube.com/watch?v='+v.id})});
+    const qs=(d.qs||[]).filter(q=>q.q&&q.opts?.includes(q.ans)).map(q=>({t:secs(q.t),q:q.q,opts:mix(q.opts),ans:q.ans,exp:q.exp||''}));
+    if(!qs.length)throw new Error('Bu videoda ne dendiğini çıkaramadım. Dökümünü yapıştırırsan sorularımı hazırlarım.');
+    v.qs=qs;v.phr=[...(d.phr||[]).filter(p=>p.w&&p.tr&&!skip.includes(p.w)).map(p=>[p.w,p.tr,p.ex||'',secs(p.t)]),...(v.phr||[])].slice(0,40);save();
+  }catch(e){prepErr=e instanceof SyntaxError||e instanceof TypeError?'Sorular okunamadı.':e.message;}
+  prep='';
+  if(thisVideo()===v){drawAsk();if($('#vp'))$('#vp').innerHTML=phrasesHtml(v);}
+}
+// YouTube'dan kopyalanan dökümü zamanlı satırlara böler
+function parseScript(t){
+  const out=[];let cur=null;
+  for(const raw of t.split(/\r?\n/)){
+    const l=raw.trim();if(!l)continue;
+    const m=l.match(/^((?:\d{1,2}:)?\d{1,2}:\d{2})(?!\d)\s*(.*)$/),at=m?secs(m[1]):null,text=m?m[2]:l;
+    if(!cur||(at!==null&&cur.text.length>80)||cur.text.length>240){cur={at:at??cur?.at??null,text:''};out.push(cur);}
+    if(text)cur.text+=(cur.text?' ':'')+text;
+  }
+  return out.filter(x=>x.text);
+}
+function scriptHtml(v){
+  lines=v.text?parseScript(v.text):[];
+  if(!v.text)return `<h2>Videonun dökümü</h2><ol class="steps"><li>YouTube\'da videonun açıklamasını aç, "Transkripti göster"e bas.</li><li>Çıkan yazıların hepsini seçip kopyala.</li><li>Buraya yapıştır. Artık her kelimeye dokunabilirsin.</li></ol><label for="vs">Döküm</label><textarea id="vs" class="field" rows="4"></textarea><button class="btn ghost" data-a="saveScript">Dökümü ekle</button>`;
+  const mine=new Set(S.words.map(w=>w.word.toLowerCase()));
+  return `<div class="head"><h2>Videonun dökümü</h2><button class="link soft" data-a="dropScript">Sil</button></div><p class="dim">Kelimeye dokun, bahçene ekilsin. Saate dokun, video oraya gitsin.</p><div class="script">${lines.map((l,i)=>`<div class="line" data-i="${i}">${l.at===null?'':`<button class="link soft" data-a="jump" data-v="${l.at}">${clock(l.at)}</button>`}<p class="tap">${taps(l.text,mine)}</p></div>`).join('')}</div>`;
+}
+const VIDEO_ERR={2:'Bağlantı hatalı görünüyor.',5:'Video bu tarayıcıda açılamadı.',100:'Video bulunamadı, kaldırılmış ya da gizli olabilir.',101:'Videonun sahibi başka sitelerde izlenmesine izin vermiyor. Başka bir video seç ya da YouTube\'da aç.',153:'YouTube siteyi tanıyamadı, sayfayı yenile.'};
+function loadYT(){
+  if(window.YT?.Player)return Promise.resolve();
+  return new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=()=>no(new Error('YouTube\'a ulaşılamadı, internetini kontrol et'));document.head.append(e);});
+}
+async function startPlayer(){
+  const v=S.videos.find(x=>x.id===route.s);if(!v)return;
+  if(!v.qs)prepare(v);
+  const from=+route.t||(v.done?0:v.pos||0);
+  try{await loadYT();}catch(e){if($('#vErr'))$('#vErr').textContent=e.message;return;}
+  if(route.s!==v.id||!$('#player')||player)return;
+  player=new YT.Player('player',{videoId:v.id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,hl:'tr',cc_lang_pref:'en',start:from,origin:location.origin},
+    events:{onError:e=>{if($('#vErr'))$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';}}});
+  let n=0,last=-1;
+  ticker=setInterval(()=>{
+    const t=now();if(!t)return;
+    if(++n%10===0){v.pos=t;write('ea_vid',S.videos);}
+    // Yalnızca az önce geçilen soru sorulur; atlanan yerlerin soruları "Şimdi sor" ile gelir
+    const k=asking<0&&v.qs?v.qs.findIndex(q=>q.a===undefined&&q.t&&t>=q.t&&t<q.t+8):-1;if(k>=0)ask(v,k);
+    let i=-1;lines.forEach((l,k)=>{if(l.at!==null&&l.at<=t)i=k;});
+    if(i!==last){$('.line.on')?.classList.remove('on');$(`.line[data-i="${i}"]`)?.classList.add('on');last=i;}
+  },500);
+}
+function stopPlayer(){
+  clearInterval(ticker);if(!player)return;
+  const v=S.videos.find(x=>x.id===playing);if(v&&now()){v.pos=now();save();}
+  try{player.destroy();}catch{}player=null;
+}
+let playing='';
+async function videoTitle(v){ // YouTube'un oEmbed adresi; cevap gelmezse listede küçük resim yeter
+  try{const d=await(await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+v.id))).json();if(d.title){v.title=d.title;save();}}catch{}
+}
 
 // ─── Dinleme
 let L=null,D=null,H=null,LT='kelime';
@@ -531,7 +651,44 @@ function shadowHtml(){
 }
 
 // ─── Tıklamalar
+const thisVideo=()=>S.videos.find(x=>x.id===route.s);
 const A={
+  openVideo(){
+    const u=$('#yt').value,id=vidId(u);if(!id)return toast('Bu bir YouTube video bağlantısına benzemiyor');
+    let v=S.videos.find(x=>x.id===id);S.videos=S.videos.filter(x=>x!==v);
+    if(!v){v={id,pos:secs(u.match(/[?&]t=(\d+)/)?.[1])};videoTitle(v);}
+    S.videos=[v,...S.videos].slice(0,40);save();go('video',id);
+  },
+  dropVideo(v){if(!confirm('Video listeden kaldırılsın mı? Ektiğin kelimeler bahçende kalır.'))return;S.videos=S.videos.filter(x=>x.id!==v);save();render();},
+  jump(v){if(!player?.seekTo)return;player.seekTo(+v,true);player.playVideo();},
+  async catchWord(){
+    const t=$('#vw').value.trim(),v=thisVideo();if(!t)return;
+    const at=now(),old=findWord(t);
+    if(old){old.due=Date.now();save();$('#vw').value='';return toast(`${old.word}: ${old.meaning}. Tekrar listene aldım`);}
+    await working($('[data-a=catchWord]'),async()=>{
+      let d=null;const f=lookup(t);
+      if(aiReady())d=await aiJson(`Heard: "${t}"${lines.length?`\nSubtitle around that moment: "${lines.filter(l=>l.at!==null&&Math.abs(l.at-at)<25).map(l=>l.text).join(' ').slice(0,600)}"`:''}`,'A Turkish learner typed an English word or expression they heard in a video. The spelling may be wrong, fix it. Return ONLY JSON: {"w":"the word or expression in base form","tr":"short Turkish meaning","ex":"short everyday example sentence"}. If it is not English, return {"w":""}. No markdown.');
+      else if(f)d={w:f[0],tr:f[1]};
+      if(!d?.w||!d.tr)throw new Error(aiReady()?'Bu kelimeyi bulamadım, yazılışına bir bak':'Bu kelimenin anlamı için yapay zekâ anahtarı gerekli');
+      const have=findWord(d.w);
+      if(have){have.due=Date.now();save();toast(`${have.word}: ${have.meaning}. Tekrar listene aldım`);}
+      else{const w=plant(d.w,d.tr,{ex:d.ex||'',vid:v.id,at});w.at=at;caught.push(w);save();toast(`${d.w}: ${d.tr}`);}
+      if($('#vw')){$('#vw').value='';$('#vc').innerHTML=caughtHtml(v);}
+    });
+  },
+  saveScript(){const t=$('#vs').value.trim(),v=thisVideo();if(t.length<20)return toast('Önce dökümü yapıştır');v.text=t.slice(0,60000);save();$('#vt').innerHTML=scriptHtml(v);prepErr='';if(!v.qs)prepare(v);else drawAsk();},
+  dropScript(){const v=thisVideo();if(!confirm('Döküm silinsin mi?'))return;delete v.text;save();$('#vt').innerHTML=scriptHtml(v);drawAsk();},
+  prepare(){prepare(thisVideo());},
+  askNow(){const v=thisVideo();ask(v,v.qs.findIndex(q=>q.a===undefined));},
+  ansV(x){const v=thisVideo(),q=v.qs[asking];q.a=x;save();drawAsk();},
+  goOn(){asking=-1;drawAsk();try{player?.playVideo?.();}catch{}},
+  again20(t){asking=-1;drawAsk();A.jump(t);},
+  watched(){const v=thisVideo(),q=v.qs?.findIndex(x=>x.a===undefined)??-1;if(q>=0&&!v.rest){v.rest=1;toast('Bitirmeden kalan sorulara bakalım');return ask(v,q);}v.done=1;S.reading.listens=(S.reading.listens||0)+1;bump('v');const n=caught.filter(w=>S.words.includes(w));if(n.length){toast(`${n.length} kelime yakaladın, hemen bir tekrar edelim`);A.harvest();}else{go('video');toast('İzledin olarak işaretlendi');}},
+  talkVideo(){
+    if(busy)return;const v=thisVideo(),w=S.words.filter(x=>x.vid===v.id).slice(-6).map(x=>x.word);
+    const m=`(YouTube'da ${v.title?`"${v.title}" adlı`:'bir İngilizce'} video izledim.${w.length?` Oradan şunları öğrendim: ${w.join(', ')}.`:''}${v.phr?` Videoda geçen ifadeler: ${v.phr.slice(0,8).map(p=>p[0]).join(', ')}.`:''}${v.qs?` Videoda olanlar: ${v.qs.map(q=>`${q.q} ${q.ans}`).join(' | ')}.`:''} Bunların dışında videoda ne olduğunu uydurma. Bana videoyla ilgili samimi bir soru sor ve bu ifadeleri kullandır. Düzeltme ve puan yazma.)`;
+    greeted=true;location.hash='#alex';setTimeout(()=>send(m,1),60);
+  },
   settings:()=>openSettings(),account:()=>openSettings(),close:()=>$('dialog[open]')?.close(),
   hear:v=>speak(v),
   play(v,b){if(speaking){hush();b.textContent='Dinle';return;}b.textContent='Durdur';speak(v,{done:()=>{if(b.isConnected)b.textContent='Yeniden dinle';}});},
@@ -650,7 +807,7 @@ async function push(){
   const sent=change,at=new Date().toISOString();
   try{
     const{error}=await sb.from('user_data').upsert({user_id:user.id,vocab:S.vocab,alex:S.alex,reading:S.reading,learner_profile:S.profile,df_words:S.words,keys:S.keys,
-      extra:{learn:read('ea_learn_prog',{}),annot:S.annot,theme:theme(),chat:S.chat},updated_at:at});
+      extra:{learn:read('ea_learn_prog',{}),annot:S.annot,theme:theme(),chat:S.chat,video:S.videos},updated_at:at});
     if(error)throw error;
     localStorage.setItem('ea_sync',at);if(sent===change)localStorage.removeItem('ea_dirty');who(true);
   }catch(e){console.warn('Bulut kaydı:',e);who(false);}
@@ -665,7 +822,7 @@ async function pull(){
     if(error)throw error;if(user?.id!==id)return;
     const owner=localStorage.getItem('ea_uid'),foreign=!!owner&&owner!==id,dirty=!foreign&&(!owner||localStorage.getItem('ea_dirty')==='1');
     const same=!!d&&owner===id&&+new Date(d.updated_at)===+new Date(localStorage.getItem('ea_sync')||0);
-    if(foreign){Object.assign(S,{vocab:[],alex:{...ALEX0},reading:{count:0,wordsSaved:0},keys:{...KEYS0},profile:null,words:[],annot:{},chat:[],own:null});localStorage.removeItem('ea_learn_prog');localStorage.removeItem('ea_own');}
+    if(foreign){Object.assign(S,{vocab:[],alex:{...ALEX0},reading:{count:0,wordsSaved:0},keys:{...KEYS0},profile:null,words:[],annot:{},chat:[],videos:[],own:null});localStorage.removeItem('ea_learn_prog');localStorage.removeItem('ea_own');}
     if(d&&!(dirty&&same)){
       const x=d.extra||{};
       if(dirty){
@@ -679,9 +836,10 @@ async function pull(){
         S.keys={...d.keys,...Object.fromEntries(Object.entries(S.keys).filter(x=>x[1]))};
         write('ea_learn_prog',{...read('ea_learn_prog',{}),...x.learn});
         S.annot={...x.annot,...S.annot};if(!S.chat.length)S.chat=x.chat||[];
+        S.videos=[...S.videos,...(x.video||[]).filter(v=>!S.videos.some(o=>o.id===v.id))];
       }else{
         S.vocab=d.vocab||[];S.words=d.df_words||[];S.alex={...S.alex,...d.alex};S.reading={...S.reading,...d.reading};
-        S.profile=d.learner_profile||null;S.keys={...S.keys,...d.keys};write('ea_learn_prog',x.learn||{});S.annot=x.annot||{};S.chat=x.chat||[];
+        S.profile=d.learner_profile||null;S.keys={...S.keys,...d.keys};write('ea_learn_prog',x.learn||{});S.annot=x.annot||{};S.chat=x.chat||[];S.videos=x.video||[];
       }
       if(x.theme!==undefined&&!(dirty&&theme()))setTheme(x.theme);
     }
@@ -689,7 +847,7 @@ async function pull(){
     localStorage.setItem('ea_uid',id);if(d)localStorage.setItem('ea_sync',d.updated_at);
     store();ready=true;R=Q=null;
     if(!d||dirty||moved){localStorage.setItem('ea_dirty','1');await push();}else{localStorage.removeItem('ea_dirty');who(true);}
-    if(!document.activeElement?.matches('input,textarea')&&!busy)render();
+    if(!document.activeElement?.matches('input,textarea')&&!busy&&!(route.p==='video'&&player))render();
     if($('#settings').open&&!$('#key')?.value)openSettings();
   }catch(e){who(false);console.warn('Bulut okuma:',e);toast('Hesabındaki veriler okunamadı, yeniden denenecek');}
   finally{loading=false;}
@@ -704,12 +862,12 @@ function render(){
   $('#pop')?.remove();
   $('#page').innerHTML=V[route.p]();$('#page').dataset.p=route.p;
   $$('nav a').forEach(a=>{const on=a.hash==='#'+route.p;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');});
-  setupInk();setTimeout(wake,0);
+  setupInk();setTimeout(wake,0);if(route.p==='video'&&route.s){player=null;startPlayer();}
 }
 function onRoute(){
   const[p,...s]=location.hash.slice(1).split('/');hush();rec?.stop();
-  const same=route.p===p;route={p:V[p]?p:'bugun',s:s.join('/')};
-  if(!keepR)R=null;keepR=false;if(route.p!=='oku'||!/^(\d+|metin)$/.test(route.s))caught=[];
+  stopPlayer();const same=route.p===p;route={p:V[p]?p:'bugun',s:p==='video'?s[0]||'':s.join('/'),t:p==='video'?s[1]:0};playing=route.p==='video'?route.s:'';
+  if(!keepR)R=null;keepR=false;asking=-1;prepErr='';if(!/^(oku\/(\d+|metin)|video\/.+)$/.test(route.p+'/'+route.s))caught=[];
   tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?toEnd():scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
