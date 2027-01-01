@@ -120,7 +120,6 @@ a{color:var(--gold);text-decoration:none}
 .dot:nth-child(2){animation-delay:.2s}
 .dot:nth-child(3){animation-delay:.4s}
 @keyframes dp{0%,60%,100%{opacity:.3;transform:scale(.8)}30%{opacity:1;transform:scale(1)}}
-100%{transform:scale(2.8);opacity:0}}
 50%{opacity:.6}}
 .chint{font-size:12px;color:var(--dim2);margin-top:8px;display:flex;justify-content:space-between;align-items:center}
 /* ── CHAT INPUT ── */
@@ -153,11 +152,7 @@ a{color:var(--gold);text-decoration:none}
 .mic-label{display:none;position:absolute;top:-30px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;font-size:11px;padding:3px 9px;border-radius:8px;white-space:nowrap;font-weight:700}
 .mic-wrap.active .mic-label{display:block}
 /* Floating draggable mic */
-45%{transform:translateY(-10px) rotate(2deg)}75%{transform:translateY(-5px) rotate(0deg)}}
-100%{transform:scale(3);opacity:0}}
 /* Chat actions without mic */
-45%{transform:translateY(-9px)}75%{transform:translateY(-4px)}}
-40%{transform:translateY(-8px)}70%{transform:translateY(-4px)}}
 .nokbar{padding:9px 16px;background:rgba(212,168,67,.07);border-bottom:1px solid rgba(212,168,67,.18);font-size:13px;color:var(--gold);display:none;align-items:center;justify-content:space-between;flex-shrink:0}
 
 .ipane{flex:1;overflow-y:auto;padding:28px 32px;max-width:700px}
@@ -428,6 +423,65 @@ a{color:var(--gold);text-decoration:none}
 #toast.ok{border-left:3px solid var(--grn)}
 #toast.er{border-left:3px solid var(--red)}
 #toast.in{border-left:3px solid var(--blue)}
+
+/* ═══ TELEFON ═══ */
+.sidetog{display:none}
+@media (max-width:760px){
+  html,body{height:100dvh}
+  #nav{flex-wrap:wrap;height:auto;padding:8px 10px 0;gap:6px}
+  .logo{font-size:18px;margin-right:0}
+  .ntabs{order:3;flex:0 0 100%;display:grid;grid-template-columns:repeat(6,1fr);gap:0}
+  .nbtn{display:block;text-align:center;padding:6px 2px;font-size:10.5px;line-height:1.35;border-radius:var(--r2) var(--r2) 0 0;min-width:0}
+  #user-name{display:none}
+  #s-hub{padding:24px 16px}
+  .hub-h{font-size:32px}
+  .stats{grid-template-columns:repeat(3,1fr)!important;gap:8px;margin-bottom:20px}
+  .scard{padding:14px 12px}
+  .sval{font-size:28px}
+  .tools{grid-template-columns:1fr 1fr!important;gap:10px}
+  .tcard{padding:16px}
+  .tcard::after{display:none}
+  .banner{flex-wrap:wrap;gap:10px}
+  /* Yan paneller bir düğmeyle açılır */
+  #s-alex,#s-vocab,#s-reading,#s-listening,#s-defter>div{flex-direction:column!important}
+  #s-defter{overflow:hidden}
+  #s-defter>div{flex:1;height:auto!important;min-height:0}
+  .sidetog{display:flex;justify-content:space-between;align-items:center;width:100%;flex-shrink:0;padding:11px 16px;background:var(--sur2);border-bottom:1px solid var(--bor);color:var(--text);font-size:13.5px;font-weight:500;text-align:left}
+  .side{display:none!important;width:100%!important;flex:1!important;min-height:0;border-right:0!important}
+  .side-open .side{display:flex!important;flex-direction:column}
+  .side-open .smain{display:none!important}
+  .smain{min-height:0;min-width:0}
+  .msgs{padding:16px 12px}
+  .cbot{padding:10px 12px}
+  .cin{min-height:48px;text-align:left}
+  .fi,.cin,.qtype,.tta,.vsr{font-size:16px!important}
+  .chint{display:none}
+  .chat-actions{padding-left:66px}
+  #float-mic{bottom:8px;right:auto;left:12px}
+  .micbtn{width:44px;height:44px;font-size:20px}
+  .ipane{padding:20px 16px}
+  .frow{flex-wrap:wrap}
+  .tgrid{grid-template-columns:1fr}
+  .vtabs{padding:6px 8px 0;overflow-x:auto}
+  .vtab{padding:9px 11px;white-space:nowrap;flex-shrink:0}
+  .vpane{padding:16px}
+  .fc{width:100%;max-width:380px}
+  .fca,#fcc{width:100%}
+  #lc-word,#df-rev-word{font-size:32px!important;overflow-wrap:anywhere}
+  #lc-card{padding:22px 16px!important}
+  #lc-actions>div:last-child{flex-wrap:wrap}
+  .fcb2{padding:12px 10px}
+  #df-review{padding:16px!important}
+  .rtbar{flex-wrap:wrap;padding:9px 12px}
+  .rtbarr{flex-shrink:1}
+  .rcontent{padding:20px 16px}
+  .ltbar{flex-wrap:wrap;gap:8px}
+  .lcontent{padding:16px 12px}
+  .lspbtn{white-space:nowrap}
+  .lcontent div:has(>.lspbtn){flex-wrap:wrap}
+  .modal{max-height:calc(100dvh - 24px);overflow-y:auto}
+  #toast{left:12px;right:12px;bottom:84px}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>
@@ -501,7 +555,7 @@ a{color:var(--gold);text-decoration:none}
 
 <!-- ALEX -->
 <section id="s-alex" class="sec">
-  <div class="aside">
+  <div class="aside side">
     <div class="av">🎙</div>
     <div class="aname">Coach Alex</div>
     <div class="aonline">Online &amp; ready</div>
@@ -538,7 +592,7 @@ a{color:var(--gold);text-decoration:none}
       <div id="lp-assessed" style="display:none"></div>
     </div>
   </div>
-  <div class="amain">
+  <div class="amain smain">
     <!-- CHAT -->
     <div class="apane act" id="p-chat">
       <div class="nokbar" id="nokbar">⚠️ Groq API key required. <button class="bsm" onclick="openSettings()">Add Key →</button></div>
@@ -605,12 +659,12 @@ a{color:var(--gold);text-decoration:none}
 
 <!-- VOCAB -->
 <section id="s-vocab" class="sec">
-  <div class="vleft">
+  <div class="vleft side">
     <div class="vlhead"><h2>My Words</h2><input type="text" class="vsr" id="vsr" placeholder="Search..." oninput="filterV(this.value)"></div>
     <button class="vadd" onclick="showVP('add')">+ Add new word</button>
     <div class="vlist" id="vl"><div class="vempty">No words yet. Add your first!</div></div>
   </div>
-  <div class="vright">
+  <div class="vright smain">
     <div class="vtabs">
       <button class="vtab act" data-vp="detail" onclick="showVP('detail')">📋 Kelimelerim</button>
       <button class="vtab" data-vp="learn" onclick="showVP('learn')">🎓 Öğren</button>
@@ -736,7 +790,7 @@ a{color:var(--gold);text-decoration:none}
 
 <!-- READING -->
 <section id="s-reading" class="sec">
-  <div class="rleft">
+  <div class="rleft side">
     <div class="rlinner">
       <h2>Passages</h2>
       <span class="slabel">Library</span>
@@ -749,7 +803,7 @@ a{color:var(--gold);text-decoration:none}
       </div>
     </div>
   </div>
-  <div class="rmain">
+  <div class="rmain smain">
     <div class="rtbar">
       <div class="rtbarl">
         <span class="rtitle" id="rtitle">Choose a passage</span>
@@ -789,7 +843,7 @@ a{color:var(--gold);text-decoration:none}
 
 <!-- LISTENING -->
 <section id="s-listening" class="sec">
-  <div class="lleft">
+  <div class="lleft side">
     <div class="llinner">
       <h2>🎧 Listening</h2>
       <div class="lmode act" id="lm-listen" onclick="setLMode('listen')">
@@ -813,7 +867,7 @@ a{color:var(--gold);text-decoration:none}
       </div>
     </div>
   </div>
-  <div class="lmain">
+  <div class="lmain smain">
     <div class="ltbar">
       <div class="ltbar-l" id="ltbar-title">👂 Dinle & Anla</div>
       <div class="ltbar-r">
@@ -956,7 +1010,7 @@ a{color:var(--gold);text-decoration:none}
 <!-- KELIME DEFTERİ -->
 <section id="s-defter" class="sec">
   <div style="display:flex;height:100%;overflow:hidden">
-    <div style="width:280px;flex-shrink:0;background:var(--sur);border-right:1px solid var(--bor);overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px">
+    <div class="side" style="width:280px;flex-shrink:0;background:var(--sur);border-right:1px solid var(--bor);overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px">
       <div style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600">📒 Kelime Defteri</div>
       <div style="background:var(--gd);border:1px solid var(--gb);border-radius:var(--r);padding:16px;text-align:center">
         <div style="font-size:38px;font-family:'Cormorant Garamond',serif;color:var(--gold);font-weight:600" id="df-due-count">0</div>
@@ -990,7 +1044,7 @@ a{color:var(--gold);text-decoration:none}
         <p style="font-size:11.5px;color:var(--dim2);margin-top:6px">İlk sütun kelime, ikinci sütun anlam.</p>
       </div>
     </div>
-    <div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+    <div class="smain" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
       <!-- REVIEW MODE -->
       <div id="df-review" style="display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;padding:32px;gap:20px">
         <div style="font-size:13px;color:var(--dim)" id="df-rev-prog"></div>
@@ -1138,8 +1192,8 @@ async function groq(msgs,sys,onChunk){
   const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.keys.groq,'Content-Type':'application/json'},body:JSON.stringify({model:GROQ_MODEL,messages:[{role:'system',content:sys},...msgs],stream:!!onChunk,max_completion_tokens:2048,reasoning_effort:'low',include_reasoning:false,temperature:0.72})});
   if(!res.ok){const e=await res.json();throw new Error(e.error?.message||'API error');}
   if(!onChunk){const d=await res.json();return d.choices[0].message.content;}
-  const reader=res.body.getReader();const dec=new TextDecoder();let full='';
-  while(true){const{done,value}=await reader.read();if(done)break;const lines=dec.decode(value).split('\n').filter(l=>l.startsWith('data: ')&&l!=='data: [DONE]');for(const line of lines){try{const d=JSON.parse(line.slice(6));const delta=d.choices[0]?.delta?.content||'';full+=delta;onChunk(full);}catch{}}}
+  const reader=res.body.getReader();const dec=new TextDecoder();let full='',rest='';
+  while(true){const{done,value}=await reader.read();if(done)break;const parts=(rest+dec.decode(value,{stream:true})).split('\n');rest=parts.pop();const lines=parts.filter(l=>l.startsWith('data: ')&&l!=='data: [DONE]');for(const line of lines){try{const d=JSON.parse(line.slice(6));const delta=d.choices[0]?.delta?.content||'';full+=delta;onChunk(full);}catch{}}}
   return full;
 }
 
@@ -1183,7 +1237,7 @@ function getASYS(){
   const profile=S.learnerProfile;
   let profileCtx='';
   if(profile){
-    profileCtx=`\nÖĞRENCİ PROFİLİ: Seviye ${profile.level} | Gelişim: ${profile.weaknesses||'genel'} | Odak: ${profile.currentTopic||'Genel'}`;
+    profileCtx=`\nÖĞRENCİ PROFİLİ: Seviye ${profile.level} | Gelişim: ${profile.weaknesses||'genel'} | Odak: ${profile.currentTopic||'Genel tekrar'}`;
   }
   return `Sen Alex'sin — gerçek bir İngilizce öğretmenisin. Türkçe açıklarsın, öğrenci İngilizce yazar.${profileCtx}
 
@@ -1197,7 +1251,7 @@ DİL KURALI — KESİN: YALNIZCA Türkçe ve İngilizce kullan. Almanca, Fransı
 
 2. DOĞRU AMA ALTERNATİF VAR (cümle doğru, ama başka söylenebilir):
    → ASLA "yanlış" deme. Şöyle söyle:
-   → "💡 Alternatif: Böyle de diyebilirsin: '...' — bu daha doğal/formal/yaygın."
+   → "🔁 Alternatif: Böyle de diyebilirsin: '...' — bu daha doğal/formal/yaygın."
 
 Örnekler:
 - "We walked with my friend" → DOĞRU. Alternatif: "I walked with a friend of mine" (daha doğal).
@@ -1213,12 +1267,14 @@ Eğer öğrenci seni düzeltirse ve haklıysa → "Haklısın, cümlen doğruydu
   • O kural üzerine 1 pratik iste
 
 ━━ DURUM 2: Normal konuşma/görev ━━
-  1. 💬 Tepki (1-2 cümle)
-  2. 📝 Düzeltmeler — SADECE %100 emin olduklarını yaz. Yoksa "Hata yok 🎉"
-  3. 💡 Kelime (Türkçe anlam + doğru İngilizce örnek cümle)
-  4. ⭐ Puan [1-10]/10
-  5. ❓ Görev — somut: çeviri / tamamlama / hata bul / kelime kullan
+Cevabını TAM OLARAK bu sırayla ve bu etiketlerle yaz, etiketleri değiştirme:
+Önce etiketsiz 1-2 cümlelik tepki.
+📝 Düzeltmeler: SADECE %100 emin olduğun hatalar. Hata yoksa "Hata yok 🎉"
+💡 Bugünün kelimesi: kelime — Türkçe anlamı — doğru İngilizce örnek cümle (tek satır)
+⭐ Puan: N/10 (N, öğrencinin son İngilizce cevabına verdiğin 1-10 arası tam sayı)
+❓ Görev: somut tek görev (çeviri / tamamlama / hata bul / kelime kullan)${profile?.currentTopic?`. Görev "${profile.currentTopic}" konusunu çalıştırsın`:''}
 
+BİÇİM: Markdown, tablo ve başlık kullanma; düz metin yaz.
 Ton: Dürüst, güvenilir, arkadaşça. Emin olmadığın şeyi söyleme.`;
 }
 
@@ -1234,7 +1290,7 @@ function alexPane(name){
 function refreshAlexUI(){
   document.getElementById('a-turns').textContent=S.alex.turns;
   document.getElementById('a-corr').textContent=S.alex.corrections;
-  const avg=S.alex.turns>0?(S.alex.totalScore/S.alex.turns).toFixed(1):'—';
+  const avg=S.alex.scored>0?(S.alex.totalScore/S.alex.scored).toFixed(1):'—';
   document.getElementById('a-score').textContent=avg;
   document.getElementById('a-xp').textContent=S.alex.xp;
   const lvl=Math.min(S.alex.level-1,LEVELS.length-1);
@@ -1248,6 +1304,11 @@ function useSug(btn){document.getElementById('cin').value=btn.textContent;sendMs
 function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();}}
 function autoH(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,110)+'px';}
 
+// Ortalama yalnızca puanlanan cevaplardan hesaplanır
+function addScore(n){
+  if(S.alex.scored===undefined){S.alex.scored=0;S.alex.totalScore=0;} // eski toplam güvenilir değildi
+  S.alex.scored++;S.alex.totalScore+=n;
+}
 async function sendMsg(){
   const inp=document.getElementById('cin');const txt=inp.value.trim();if(!txt)return;
   if(!S.keys.groq){openSettings();return;}
@@ -1274,22 +1335,23 @@ async function sendMsg(){
     });
     typer.remove();
     const{main,corr,word,score,question}=parseAlex(full);
-    alexDiv.querySelector('.bub').innerHTML=parseMain(main);
-    if(corr&&!/hata yok/i.test(corr)&&!/harika/i.test(corr)){
+    alexDiv.querySelector('.bub').innerHTML=fmt(main);
+    if(corr&&!/^\W*hata yok/i.test(corr)){
       const cd=alexDiv.querySelector('.mcorr');
-      cd.innerHTML=`<div style="color:var(--red);font-size:12px;font-weight:600;margin-bottom:5px">📝 Düzeltmeler</div>${corr.replace(/\n/g,'<br>')}`;
+      cd.innerHTML=`<div style="color:var(--red);font-size:12px;font-weight:600;margin-bottom:5px">📝 Düzeltmeler</div>${fmt(corr)}`;
       cd.style.display='block';S.alex.corrections++;
     }
-    if(word){alexDiv.querySelector('.mword').textContent='💡 '+word;alexDiv.querySelector('.mword').style.display='block';}
-    if(score){alexDiv.querySelector('.msc').innerHTML=`⭐ Puan: <span>${score}/10</span>`;alexDiv.querySelector('.msc').style.display='block';S.alex.totalScore+=parseInt(score);}
+    if(word){alexDiv.querySelector('.mword').innerHTML='💡 '+fmt(word);alexDiv.querySelector('.mword').style.display='block';}
+    if(score){alexDiv.querySelector('.msc').innerHTML=`⭐ Puan: <span>${score}/10</span>`;alexDiv.querySelector('.msc').style.display='block';addScore(score);}
     if(question){
       const qd=document.createElement('div');
       qd.style.cssText='margin-top:10px;padding:10px 14px;background:var(--bd);border:1px solid rgba(74,158,255,.25);border-radius:var(--r2);font-size:13.5px;color:var(--blue);line-height:1.55';
-      qd.innerHTML='❓ '+question.replace(/\n/g,'<br>');
+      qd.innerHTML='❓ '+fmt(question);
       alexDiv.querySelector('.mbody').appendChild(qd);
     }
     S.msgs.push({role:'assistant',content:full});
-    S.alex.turns++;S.alex.xp+=score?parseInt(score)*2:8;S.alex.level=Math.floor(S.alex.xp/100)+1;
+    S.alex.turns++;S.alex.xp+=score?score*2:8;S.alex.level=Math.floor(S.alex.xp/100)+1;
+    if(score)trackTopic(score);
     refreshAlexUI();save();scrollMsgs();
     // Auto-play if enabled
     if(S.autoPlay&&main){
@@ -1299,27 +1361,23 @@ async function sendMsg(){
   document.getElementById('sndbtn').disabled=false;
 }
 
-function parseMain(txt){
-  return txt
-    .replace(/📝 Düzeltmeler:[\s\S]*?(?=💡|⭐|❓|$)/g,'')
-    .replace(/💡 Bugünün kelimesi:[\s\S]*?(?=⭐|❓|$)/g,'')
-    .replace(/⭐ Puan:.*?(?=❓|$)/ms,'')
-    .replace(/❓[\s\S]*$/g,'')
-    .trim().replace(/\n/g,'<br>');
-}
+// Alex'in cevabını bölümlere ayırır. Etiketler getASYS() içindekilerle aynı olmalı.
+const ALEX_TAGS={
+  corr:/^[ \t*]*📝\s*\**\s*Düzeltme(?:ler)?\**\s*[:—-]?\**/m,
+  word:/^[ \t*]*💡\s*\**\s*(?:Bugünün kelimesi|Kelime)\**\s*[:—-]?\**/m,
+  score:/^[ \t*]*⭐/m,
+  question:/^[ \t*]*❓\s*\**\s*(?:Görev\**\s*[:—-]?\**)?/m
+};
 function parseAlex(txt){
-  const sm=txt.match(/⭐ Puan:\s*(\d+)\/10/);
-  const cm=txt.match(/📝 Düzeltmeler:([\s\S]*?)(?=💡|⭐|❓|$)/);
-  const wm=txt.match(/💡 Bugünün kelimesi:\s*(.+?)(?:\n|$)/);
-  const qm=txt.match(/❓([\s\S]*?)$/);
-  const main=txt
-    .replace(/📝 Düzeltmeler:[\s\S]*?(?=💡|⭐|❓|$)/g,'')
-    .replace(/💡 Bugünün kelimesi:[\s\S]*?(?=⭐|❓|$)/g,'')
-    .replace(/⭐ Puan:.*?(?=❓|$)/ms,'')
-    .replace(/❓[\s\S]*$/g,'')
-    .trim();
-  return{main,corr:cm?cm[1].trim():null,word:wm?wm[1].trim():null,score:sm?sm[1]:null,question:qm?qm[1].trim():null};
+  const found=Object.entries(ALEX_TAGS).map(([k,re])=>{const m=re.exec(txt);return m&&{k,at:m.index,from:m.index+m[0].length};}).filter(Boolean).sort((a,b)=>a.at-b.at);
+  const out={main:(found.length?txt.slice(0,found[0].at):txt).trim(),corr:null,word:null,score:null,question:null};
+  found.forEach((f,i)=>{out[f.k]=txt.slice(f.from,found[i+1]?.at??txt.length).trim()||null;});
+  const n=out.score&&parseInt(out.score.match(/(\d+)(?:[.,]\d+)?\s*\/\s*10/)?.[1],10);
+  out.score=n>=1&&n<=10?n:null;
+  return out;
 }
+function fmt(txt){return txt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');}
+function parseMain(txt){return fmt(parseAlex(txt).main);}
 function appendUserMsg(txt){const d=document.createElement('div');d.className='msg u';d.innerHTML=`<div class="mav">👤</div><div class="mbody"><div class="bub">${txt.replace(/</g,'&lt;')}</div><div class="mt">${now()}</div></div>`;document.getElementById('msgs').appendChild(d);scrollMsgs();}
 function appendAlexMsg(txt){const d=document.createElement('div');d.className='msg a';d.innerHTML=`<div class="mav">🎙</div><div class="mbody"><div class="bub">${txt}</div><div class="mt">${now()}</div></div>`;document.getElementById('msgs').appendChild(d);scrollMsgs();}
 function makeAlexDiv(){const d=document.createElement('div');d.className='msg a';d.innerHTML=`<div class="mav">🎙</div><div class="mbody"><div class="bub"></div><div class="mcorr"></div><div class="mword"></div><div class="msc"></div><div class="mt">${now()}</div></div>`;document.getElementById('msgs').appendChild(d);return d;}
@@ -1783,7 +1841,8 @@ async function sentClick(e,sent){
   const contentRect=document.getElementById('rcontent').getBoundingClientRect();
   const scrollTop=document.getElementById('rcontent').scrollTop;
   popup.style.top=(rect.bottom-contentRect.top+scrollTop+6)+'px';
-  popup.style.left=(rect.left-contentRect.left)+'px';
+  popup.style.left=innerWidth<=760?'8px':(rect.left-contentRect.left)+'px';
+  if(innerWidth<=760)popup.style.right='8px';
 
   // Add close on outside click
   const closeIt=()=>{
@@ -2596,6 +2655,7 @@ async function sendAssessmentMsg(){
       try{
         const result=JSON.parse(resultMatch[1]);
         finishAssessment(result);
+        document.getElementById('sndbtn').disabled=false;
         return;
       }catch(e){}
     }
@@ -2638,6 +2698,26 @@ function finishAssessment(result){
   document.getElementById('cin').placeholder='İngilizce yaz... (Alex sana Türkçe cevap verecek)';
 }
 
+const TOPIC_GOAL=5,TOPIC_MIN=7; // bir konu: 7 ve üzeri puanlı 5 cevap
+function trackTopic(score){
+  const p=S.learnerProfile;if(!p?.currentTopic||score<TOPIC_MIN)return;
+  p.topicHits=(p.topicHits||0)+1;
+  if(p.topicHits>=TOPIC_GOAL)completeTopic();else renderLearningPath();
+}
+function completeTopic(){
+  const p=S.learnerProfile;if(!p?.currentTopic)return;
+  const done=p.currentTopic;
+  p.completedTopics=[...(p.completedTopics||[]),done];p.topicHits=0;
+  p.currentTopic=(p.allTopics||[]).find(t=>!p.completedTopics.includes(t))||null;
+  save();renderLearningPath();
+  appendAlexMsg(p.currentTopic?`🎉 <strong>${done}</strong> tamam! Sıradaki konu: <strong>${p.currentTopic}</strong>`
+    :`🏆 <strong>${p.level}</strong> seviyesindeki bütün konuları bitirdin!`);
+}
+function nextLevel(){
+  const p=S.learnerProfile,ls=Object.keys(CURRICULUM),n=ls[ls.indexOf(p?.level)+1];if(!n)return;
+  Object.assign(p,{level:n,allTopics:CURRICULUM[n],completedTopics:[],currentTopic:CURRICULUM[n][0],topicHits:0});
+  save();renderLearningPath();
+}
 function renderLearningPath(){
   const p=S.learnerProfile;
   if(!p){
@@ -2650,6 +2730,7 @@ function renderLearningPath(){
   el.style.display='block';
   const done=p.completedTopics?.length||0;
   const total=p.allTopics?.length||5;
+  const nextL=Object.keys(CURRICULUM)[Object.keys(CURRICULUM).indexOf(p.level)+1];
   el.innerHTML=`
     <div style="font-size:12px;color:var(--dim);margin-bottom:6px">Seviye: <strong style="color:var(--gold)">${p.level}</strong> · ${done}/${total} konu</div>
     <div style="height:4px;background:var(--sur3);border-radius:2px;margin-bottom:10px;overflow:hidden">
@@ -2662,6 +2743,9 @@ function renderLearningPath(){
         <span>${(p.completedTopics||[]).includes(t)?'✓':t===p.currentTopic?'▶':'○'}</span>
         <span>${t}</span>
       </div>`).join('')}
+    ${p.currentTopic?`<div style="font-size:12px;color:var(--dim);margin-top:8px;line-height:1.5">Bu konuda iyi cevap: ${p.topicHits||0}/${TOPIC_GOAL} <span style="color:var(--dim2)">(${TOPIC_MIN}+ puan)</span></div>
+    <button class="btns" style="width:100%;font-size:11px;margin-top:6px;padding:5px" onclick="completeTopic()">✓ Bu konuyu biliyorum, geç</button>`
+    :nextL?`<button class="btnp" style="width:100%;font-size:12px;margin-top:8px;padding:7px" onclick="nextLevel()">${nextL} seviyesine geç →</button>`:''}
     <button class="btns" style="width:100%;font-size:11px;margin-top:8px;padding:5px" onclick="resetAssessment()">↺ Seviyemi yeniden ölç</button>`;
 }
 
@@ -3407,6 +3491,22 @@ function toggleThemeMenu(){
 document.addEventListener('click',e=>{
   const m=document.getElementById('thememenu');const tb=document.getElementById('themebtn');
   if(m&&tb&&!m.contains(e.target)&&!tb.contains(e.target))m.style.display='none';
+});
+
+// ═══════════ TELEFON: YAN PANELLER ═══════════
+function setSide(sec,open){
+  sec.classList.toggle('side-open',open);
+  const b=sec.querySelector('.sidetog');b.setAttribute('aria-expanded',open);b.lastElementChild.textContent=open?'✕':'▾';
+}
+[['alex','☰ Mod, ilerleme ve öğrenme yolum',false],['vocab','☰ Kelime listem',false],['reading','☰ Metin seç',true],['listening','☰ Çalışma türü',false],['defter','☰ Tekrar, paketler ve ekleme',true]].forEach(([id,label,open])=>{
+  const sec=document.getElementById('s-'+id),b=document.createElement('button');
+  b.className='sidetog';b.innerHTML=`<span>${label}</span><span></span>`;
+  b.onclick=()=>setSide(sec,!sec.classList.contains('side-open'));
+  sec.prepend(b);setSide(sec,open);
+  // Panelden bir şey seçilince içerik görünsün
+  sec.querySelector('.side').addEventListener('click',e=>{
+    if(e.target.closest('.mbtn,.vi,.vadd,.pitem,.custbtn,.lmode,[onclick^="startReview"],[onclick^="startAssessment"],[onclick^="resetSession"]'))setSide(sec,false);
+  });
 });
 
 // ═══════════ INIT ═══════════
