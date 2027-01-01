@@ -274,3 +274,32 @@ const SHAD_SENTENCES=[
   {s:'The results were far more surprising than expected.',tr:'Sonuçlar beklenenden çok daha şaşırtıcıydı.'},
   {s:'Let me give you a concrete example to illustrate this.',tr:'Bunu açıklamak için somut bir örnek vereyim.'}
 ];
+
+// Alex'in video önerileri: [YouTube kimliği, başlık, seviye, tür]. Seviyesi boş olan herkese ilk önerilir.
+// Yeni video eklemek için bir satır ekle; açılmayan video uygulamada kendiliğinden atlanır.
+const VIDEOS = [
+  ["LOCBfZJY0f8", "2026's Biggest Breakthroughs in Biology and Neuroscience", "", "Quanta Magazine, bilim"],
+  ["7jKJSSnFt6Q", "One Day in Nature", "A2", "kolay İngilizce, doğa"],
+  ["MxuwRNWnUpU", "Finding Fossils in the Desert", "A2", "kolay İngilizce, hikâye"],
+  ["hsL5BTWD_wg", "Speak English With Me around the City", "A2", "kolay İngilizce, sokakta sohbet"],
+  ["k9c8eLM81PE", "Learn English With Story: Overcoming Procrastination", "A2", "kolay İngilizce, alışkanlıklar"],
+  ["2W85Dwxx218", "Why do we dream?", "B1", "TED-Ed, beyin"],
+  ["yOgAbKJGrTA", "How memories form and how we lose them", "B1", "TED-Ed, beyin"],
+  ["mnZ9wF-Bv1w", "Octopus Playtime", "B1", "BBC Earth, doğa"],
+  ["gedoSfZvBgE", "The benefits of a good night's sleep", "B1", "TED-Ed, uyku"],
+  ["WuyPuH9ojCE", "How stress affects your brain", "B1", "TED-Ed, beyin"],
+  ["dqONk48l5vY", "What would happen if you didn't sleep?", "B1", "TED-Ed, uyku"],
+  ["OLx5UMmyxS0", "Baby Octopuses Hunting", "B1", "BBC Earth, doğa"],
+  ["jk4S1R8zp1M", "The Octopus that Walks on Land", "B1", "BBC Earth, doğa"],
+  ["n3Xv_g3g-mA", "Loneliness", "B2", "Kurzgesagt, insan"],
+  ["6TyIY6u31gk", "Hacking your memory with sleep", "B2", "TED, uyku"],
+  ["arj7oStGLkU", "Inside the Mind of a Master Procrastinator", "B2", "TED, eğlenceli konuşma"],
+  ["zQGOcOUBi6s", "The Immune System Explained", "B2", "Kurzgesagt, vücut"],
+  ["UBVV8pch1dM", "The Science of Thinking", "B2", "Veritasium, beyin"],
+  ["A3L6OZdnVWE", "How sound can hack your memory while you sleep", "B2", "TED, beyin"],
+  ["5eW6Eagr9XA", "The Expert Myth", "B2", "Veritasium, öğrenmek"],
+  ["mf5envOypNU", "Biggest Breakthroughs in Biology and Neuroscience: 2025", "C1", "Quanta Magazine, bilim"],
+  ["p9XHI_26cPE", "Biggest Breakthroughs in Biology and Neuroscience: 2024", "C1", "Quanta Magazine, bilim"],
+  ["qt6BO-DV0pY", "Biggest Breakthroughs in Biology and Neuroscience: 2023", "C1", "Quanta Magazine, bilim"],
+  ["qQhUxd82Rr0", "How Ultrasound Can Deactivate Parts of the Brain", "C1", "Veritasium, beyin"]
+];
