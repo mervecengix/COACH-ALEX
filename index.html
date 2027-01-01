@@ -446,10 +446,10 @@ a{color:var(--gold);text-decoration:none}
   <div style="position:relative;margin-left:auto;display:flex;gap:6px">
     <button class="icbtn" id="themebtn" onclick="toggleThemeMenu()" title="Change theme">🎨</button>
     <div id="thememenu" style="display:none;position:absolute;top:40px;right:42px;background:var(--sur);border:1px solid var(--bor);border-radius:var(--r);padding:8px;box-shadow:var(--sh);z-index:500;min-width:160px">
-      <button class="tmopt" id="tm-dark" onclick="setTheme('')">🌑 Dark</button>
-      <button class="tmopt" id="tm-light" onclick="setTheme('t-light')">☀️ Light</button>
-      <button class="tmopt" id="tm-warm" onclick="setTheme('t-warm')">🌿 Warm</button>
-      <button class="tmopt" id="tm-navy" onclick="setTheme('t-navy')">🌊 Navy</button>
+      <button class="tmopt" id="tm-dark" onclick="pickTheme('')">🌑 Dark</button>
+      <button class="tmopt" id="tm-light" onclick="pickTheme('t-light')">☀️ Light</button>
+      <button class="tmopt" id="tm-warm" onclick="pickTheme('t-warm')">🌿 Warm</button>
+      <button class="tmopt" id="tm-navy" onclick="pickTheme('t-navy')">🌊 Navy</button>
     </div>
     <button class="icbtn" onclick="openSettings()">⚙️</button>
     <div id="user-area" style="display:flex;align-items:center;gap:6px;position:relative">
@@ -1040,59 +1040,15 @@ a{color:var(--gold);text-decoration:none}
 <!-- SETTINGS -->
 <div class="ov" id="sov">
   <div class="modal">
-    <h2>⚙️ Settings</h2>
+    <h2>⚙️ Ayarlar</h2>
     <div class="fg">
-      <label class="fl">Groq API Key <span style="color:var(--grn);font-size:11px;font-weight:600">FREE</span></label>
+      <label class="fl">Groq API anahtarı <span style="color:var(--grn);font-size:11px;font-weight:600">ÜCRETSİZ</span></label>
       <input type="password" class="fi" id="sg" placeholder="gsk_...">
-      <p style="font-size:12.5px;color:var(--dim);margin-top:5px">Free at <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a> — powers all AI features.</p>
+      <p style="font-size:12.5px;color:var(--dim);margin-top:5px"><a href="https://console.groq.com/keys" target="_blank">console.groq.com</a> adresinden ücretsiz al. Girmen gereken tek anahtar bu.</p>
     </div>
-    <div class="fg">
-      <label class="fl">ElevenLabs Key <span style="color:var(--dim2);font-size:11px">(optional — premium voice)</span></label>
-      <input type="password" class="fi" id="sel" placeholder="Your ElevenLabs key">
-    </div>
-    <div class="fg">
-      <label class="fl">ElevenLabs Ses Seçimi</label>
-      <select class="fi" id="svid" style="padding:9px 13px">
-        <option value="EXAVITQu4vr4xnSDxMaL">Sarah — Kadın, doğal (varsayılan)</option>
-        <option value="21haVlAjigUCsjcUhBzE">Daniel — Erkek, İngiliz aksanı</option>
-        <option value="N2lVS1w4EtoT3dr4eOWO">Callum — Erkek, güçlü</option>
-        <option value="XB0fDUnXU5powFXDhCwa">Charlotte — Kadın, İngiliz</option>
-        <option value="Xb7hH8MSUJpSbSDYk0k2">Alice — Kadın, İngiliz, net</option>
-        <option value="onwK4e9ZLuTAKqWW03F9">Adam — Erkek, derin, profesyonel</option>
-        <option value="AZnzlk1XvdvUeBnXmlld">Domi — Kadın, enerjik</option>
-        <option value="MF3mGyEYCl7XYWbV9V6O">Elli — Kadın, tatlı</option>
-        <option value="pNInz6obpgDQGcFmaJgB">Arnold — Erkek, güçlü</option>
-        <option value="yoZ06aMxZJJ28mfd3POQ">Sam — Erkek, genç</option>
-      </select>
-      <p style="font-size:12px;color:var(--dim);margin-top:5px">Birini seç, kaydet, test et. Beğenmezsen başkasını dene.</p>
-    </div>
-    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--bor)">
-      <label class="fl">☁️ Supabase <span style="color:var(--grn);font-size:11px;font-weight:600">BULUT SENKRONIZASYON</span></label>
-      <input type="text" class="fi" id="s-sb-url" placeholder="https://xxxxxxxx.supabase.co" style="margin-bottom:8px">
-      <input type="password" class="fi" id="s-sb-key" placeholder="anon / public key">
-      <p style="font-size:12px;color:var(--dim);margin-top:8px;line-height:1.6">
-        <a href="https://supabase.com/dashboard" target="_blank">supabase.com/dashboard</a> → Proje oluştur → Settings → API → Project URL ve <strong style="color:var(--text)">anon public</strong> key'i kopyala.<br>
-        Authentication → Providers → <strong style="color:var(--text)">Email</strong>'i açık bırak (Magic Link için yeterli, şifre gerekmez).<br>
-        SQL Editor'de bir kere çalıştır:
-      </p>
-      <textarea class="fi fta" readonly onclick="this.select()" style="min-height:120px;font-size:11px;font-family:monospace;margin-top:6px">create table public.user_data (
-  user_id uuid references auth.users(id) primary key,
-  vocab jsonb default '[]',
-  alex jsonb default '{}',
-  reading jsonb default '{}',
-  learner_profile jsonb,
-  df_words jsonb default '[]',
-  keys jsonb default '{}',
-  updated_at timestamptz default now()
-);
-alter table public.user_data enable row level security;
-create policy "own select" on public.user_data for select using (auth.uid() = user_id);
-create policy "own insert" on public.user_data for insert with check (auth.uid() = user_id);
-create policy "own update" on public.user_data for update using (auth.uid() = user_id);</textarea>
-    </div>
+    <p id="sync-note" style="font-size:12.5px;color:var(--dim);line-height:1.6"></p>
     <div class="macts">
       <button class="btns" onclick="closeSett()">Vazgeç</button>
-      <button class="btns" onclick="testVoice()">🔊 Sesi test et</button>
       <button class="btnp" onclick="saveSett()">Kaydet</button>
     </div>
   </div>
@@ -1119,7 +1075,7 @@ const S={
 const LEVELS=['Beginner','Elementary','Pre-Intermediate','Intermediate','Upper-Intermediate','Advanced','Master'];
 
 // ═══════════ PERSIST ═══════════
-function save(){try{localStorage.setItem('ea_v',JSON.stringify(S.vocab));localStorage.setItem('ea_a',JSON.stringify(S.alex));localStorage.setItem('ea_r',JSON.stringify(S.reading));localStorage.setItem('ea_k',JSON.stringify(S.keys));localStorage.setItem('ea_lp',JSON.stringify(S.learnerProfile));}catch(e){}if(sbUser)saveToCloud();}
+function save(){try{localStorage.setItem('ea_v',JSON.stringify(S.vocab));localStorage.setItem('ea_a',JSON.stringify(S.alex));localStorage.setItem('ea_r',JSON.stringify(S.reading));localStorage.setItem('ea_k',JSON.stringify(S.keys));localStorage.setItem('ea_lp',JSON.stringify(S.learnerProfile));}catch(e){}markDirty();}
 function load(){try{const v=localStorage.getItem('ea_v');if(v)S.vocab=JSON.parse(v);const a=localStorage.getItem('ea_a');if(a)S.alex={...S.alex,...JSON.parse(a)};const r=localStorage.getItem('ea_r');if(r)S.reading={...S.reading,...JSON.parse(r)};const k=localStorage.getItem('ea_k');if(k)S.keys={...S.keys,...JSON.parse(k)};const lp=localStorage.getItem('ea_lp');if(lp)S.learnerProfile=JSON.parse(lp);}catch(e){}}
 
 // ═══════════ NAV ═══════════
@@ -1143,37 +1099,17 @@ function go(id){
 // ═══════════ SETTINGS ═══════════
 function openSettings(){
   document.getElementById('sg').value=S.keys.groq||'';
-  document.getElementById('sel').value=S.keys.el||'';
-  const sel=document.getElementById('svid');
-  if(S.keys.voice) sel.value=S.keys.voice;
-  document.getElementById('s-sb-url').value=localStorage.getItem('ea_sb_url')||'';
-  document.getElementById('s-sb-key').value=localStorage.getItem('ea_sb_key')||'';
+  document.getElementById('sync-note').textContent=!sbClient?'Verilerin bu tarayıcıda saklanıyor.'
+    :sbUser?'☁️ Verilerin ve anahtarın hesabında saklanıyor: '+sbUser.email
+    :'☁️ Sağ üstten e-postanla giriş yap; verilerin ve anahtarın hesabında saklansın.';
   document.getElementById('sov').classList.add('open');
 }
 function closeSett(){document.getElementById('sov').classList.remove('open');}
 function saveSett(){
   S.keys.groq=document.getElementById('sg').value.trim();
-  S.keys.el=document.getElementById('sel').value.trim();
-  S.keys.voice=document.getElementById('svid').value.trim();
-  const sbUrl=document.getElementById('s-sb-url').value.trim();
-  const sbKey=document.getElementById('s-sb-key').value.trim();
-  if(sbUrl&&sbKey){
-    localStorage.setItem('ea_sb_url',sbUrl);
-    localStorage.setItem('ea_sb_key',sbKey);
-    initSupabase(sbUrl,sbKey);
-  }
   save();closeSett();updateNoKey();
-  if(S.keys.groq)document.getElementById('key-tip').style.display='none';
+  document.getElementById('key-tip').style.display=S.keys.groq?'none':'';
   toast('Kaydedildi!','ok');
-}
-function testVoice(){
-  const elKey=document.getElementById('sel').value.trim()||S.keys.el;
-  const voiceId=document.getElementById('svid').value.trim()||'EXAVITQu4vr4xnSDxMaL';
-  if(!elKey){toast('Önce ElevenLabs key gir','er');return;}
-  const orig={el:S.keys.el,voice:S.keys.voice};
-  S.keys.el=elKey;S.keys.voice=voiceId;
-  speakWord('Hello! This is a voice test. How do I sound?');
-  setTimeout(()=>{S.keys.el=orig.el;S.keys.voice=orig.voice;},5000);
 }
 function updateNoKey(){document.getElementById('nokbar').style.display=S.keys.groq?'none':'flex';}
 
@@ -1186,7 +1122,7 @@ function refreshHub(){
   document.getElementById('h-turns').textContent=S.alex.turns;
   document.getElementById('h-words').textContent=S.vocab.length;
   document.getElementById('h-reads').textContent=S.reading.count;
-  document.getElementById('h-listen').textContent=LS.listenDone+LS.dictDone+LS.shadDone;
+  document.getElementById('h-listen').textContent=S.reading.listens||0;
   document.getElementById('h-level').textContent=S.alex.level;
 }
 
@@ -2195,7 +2131,7 @@ function checkListenOpt(btn,chosen,correct){
   const ok=chosen.trim()===correct.trim();
   if(!ok)btn.classList.add('w');
   else{LA.correct++;LA.streak++;}
-  LA.done++;
+  LA.done++;S.reading.listens=(S.reading.listens||0)+1;save();
   document.getElementById('ll-correct').textContent=LA.correct;
   document.getElementById('ll-streak').textContent=LA.streak;
   document.getElementById('ll-done').textContent=LA.done;
@@ -2277,7 +2213,7 @@ function checkDict(){
   LS.dictTotalWords+=orig_words.length;
   LS.dictCorrectWords+=correct;
   if(pct===100)LS.dictPerfect++;
-  LS.dictDone++;
+  LS.dictDone++;S.reading.listens=(S.reading.listens||0)+1;
   updateDictStats();
   const res=document.getElementById('dict-result');
   res.innerHTML=`<div class="dict-score">${pct}% doğru</div><div>${resultWords}</div><div style="margin-top:10px;font-size:13px;color:var(--dim)">Türkçe: ${LS.dictShuffle[LS.dictIdx].tr}</div>`;
@@ -2360,7 +2296,7 @@ function saveListenWordToVocab(word,meaning){
   save();renderVL();toast(`"${word}" eklendi!`,'ok');
 }
 function nextShad(){
-  LS.shadDone++;LS.shadIdx++;
+  LS.shadDone++;LS.shadIdx++;S.reading.listens=(S.reading.listens||0)+1;
   if(LS.shadIdx>=LS.shadShuffle.length){toast('Tüm cümleleri tamamladın! 🎉','ok');LS.shadShuffle=[...SHAD_SENTENCES].sort(()=>Math.random()-.5);LS.shadIdx=0;}
   loadShadSentence();renderShadList();
   document.getElementById('ls-s-done').textContent=LS.shadDone;
@@ -2583,6 +2519,7 @@ function finishLearnSet(){
   progress[currentLearnSet.id]=Math.min(currentLearnSet.words.length,
     (progress[currentLearnSet.id]||0)+learnCorrect);
   localStorage.setItem('ea_learn_prog',JSON.stringify(progress));
+  markDirty();
   document.getElementById('lc-card').style.display='none';
   document.getElementById('lc-done').style.display='block';
   document.getElementById('lc-done-stats').textContent=
@@ -2870,6 +2807,7 @@ function clearAnnotations(){
 
 function saveAnnotations(){
   try{localStorage.setItem('ea_annot',JSON.stringify(annotations));}catch(e){}
+  markDirty();
 }
 function loadAnnotations(){
   try{const a=localStorage.getItem('ea_annot');if(a)annotations=JSON.parse(a);}catch(e){}
@@ -2919,7 +2857,7 @@ let dfRevIdx=0;
 let dfRevRevealed=false;
 let dfRevSession={correct:0,total:0};
 
-function dfSave(){try{localStorage.setItem('ea_df',JSON.stringify(dfWords));}catch(e){}if(sbUser)saveToCloud();}
+function dfSave(){try{localStorage.setItem('ea_df',JSON.stringify(dfWords));}catch(e){}markDirty();}
 function dfLoad(){try{const d=localStorage.getItem('ea_df');if(d)dfWords=JSON.parse(d);}catch(e){}}
 
 // ── HAZIR KELİME BANKASI (built-in seed packs) ──
@@ -3256,8 +3194,22 @@ function showDfList(){
 }
 
 // ═══════════ SUPABASE / CLOUD SYNC ═══════════
+// Supabase projesinin adresi ve herkese açık (publishable) anahtarı. Gizli değildir;
+// verileri supabase/setup.sql içindeki kurallar korur. service_role / secret anahtarı ASLA buraya yazma.
+const SUPABASE_URL='';
+const SUPABASE_KEY='';
 let sbClient=null,sbUser=null;
 let syncTimeout=null;
+let cloudReady=false; // bulut okunmadan üstüne yazma
+let cloudLoading=false;
+let changeNo=0;
+
+function markDirty(){
+  try{localStorage.setItem('ea_dirty','1');}catch(e){}
+  changeNo++;
+  if(!sbUser)return;
+  if(cloudReady)saveToCloud();else loadFromCloud();
+}
 
 function initSupabase(url,anonKey){
   try{
@@ -3265,13 +3217,12 @@ function initSupabase(url,anonKey){
     if(typeof supabase==='undefined'){console.warn('Supabase SDK not loaded');return;}
     sbClient=supabase.createClient(url,anonKey);
     sbClient.auth.onAuthStateChange((event,session)=>{
+      const prev=sbUser?.id;
       sbUser=session?.user||null;
-      if(sbUser){updateUserUI(sbUser);loadFromCloud();}
-      else updateUserUI(null);
-    });
-    sbClient.auth.getSession().then(({data})=>{
-      sbUser=data?.session?.user||null;
-      if(sbUser){updateUserUI(sbUser);loadFromCloud();}
+      updateUserUI(sbUser);
+      if(sbUser?.id!==prev)cloudReady=false;
+      // Supabase bu fonksiyonun içinden çağrılınca kilitlenebilir, o yüzden sonraya bırak
+      if(sbUser&&!cloudReady)setTimeout(loadFromCloud,0);
     });
   }catch(e){console.warn('Supabase init error:',e.message);}
 }
@@ -3305,9 +3256,9 @@ function updateUserUI(user){
 async function sendMagicLink(){
   const email=document.getElementById('login-email').value.trim();
   if(!email){toast('E-posta gir','er');return;}
-  if(!sbClient){toast('Önce Supabase ayarlarını gir (⚙️ Ayarlar)','er');return;}
+  if(!sbClient){toast('Bulut bağlantısı kurulamadı','er');return;}
   try{
-    const{error}=await sbClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.href}});
+    const{error}=await sbClient.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
     if(error)throw error;
     document.getElementById('login-pop').style.display='none';
     toast('✓ Giriş linki e-postana gönderildi, kontrol et','ok');
@@ -3321,51 +3272,100 @@ async function supaSignOut(){
   toast('Çıkış yapıldı','in');
 }
 
-async function saveToCloud(){
-  if(!sbClient||!sbUser)return;
+function saveToCloud(){
+  if(!sbClient||!sbUser||!cloudReady)return;
   clearTimeout(syncTimeout);
-  syncTimeout=setTimeout(async()=>{
-    try{
-      const{error}=await sbClient.from('user_data').upsert({
-        user_id:sbUser.id,
-        vocab:S.vocab,
-        alex:S.alex,
-        reading:S.reading,
-        learner_profile:S.learnerProfile||null,
-        df_words:dfWords,
-        keys:{groq:S.keys.groq,el:S.keys.el,voice:S.keys.voice},
-        updated_at:new Date().toISOString()
-      });
-      if(error)throw error;
-      showSyncIcon(true);
-    }catch(e){console.warn('Cloud save error:',e);showSyncIcon(false);}
-  },1500);
+  syncTimeout=setTimeout(pushCloud,1500);
 }
 
-async function loadFromCloud(){
-  if(!sbClient||!sbUser)return;
+async function pushCloud(){
+  clearTimeout(syncTimeout);
+  if(!sbClient||!sbUser||!cloudReady)return;
+  const sent=changeNo,at=new Date().toISOString();
   try{
-    const{data:d,error}=await sbClient.from('user_data').select('*').eq('user_id',sbUser.id).maybeSingle();
+    const{error}=await sbClient.from('user_data').upsert({
+      user_id:sbUser.id,
+      vocab:S.vocab,
+      alex:S.alex,
+      reading:S.reading,
+      learner_profile:S.learnerProfile||null,
+      df_words:dfWords,
+      keys:{groq:S.keys.groq,el:S.keys.el,voice:S.keys.voice},
+      extra:{learn:readLearn(),annot:annotations,theme:localStorage.getItem('ea_theme')||''},
+      updated_at:at
+    });
     if(error)throw error;
-    if(!d){toast('Bulut verisi bulunamadı, yerel veriler korunuyor','in');return;}
-    if(d.vocab&&d.vocab.length>0) S.vocab=d.vocab;
-    if(d.alex) S.alex={...S.alex,...d.alex};
-    if(d.reading) S.reading={...S.reading,...d.reading};
-    if(d.learner_profile) S.learnerProfile=d.learner_profile;
-    if(d.df_words&&d.df_words.length>0) dfWords=d.df_words;
-    if(d.keys){
-      if(d.keys.groq) S.keys.groq=d.keys.groq;
-      if(d.keys.el) S.keys.el=d.keys.el;
-      if(d.keys.voice) S.keys.voice=d.keys.voice;
-    }
-    save();dfSave();
-    renderVL();refreshAlexUI();refreshHub();dfUpdateStats();dfRenderList();dfRenderPacks();
-    if(S.keys.groq) document.getElementById('key-tip').style.display='none';
-    updateNoKey();
-    toast('✓ Bulut verileri yüklendi','ok');
+    localStorage.setItem('ea_sync',at);
+    if(sent===changeNo)localStorage.removeItem('ea_dirty');
     showSyncIcon(true);
-  }catch(e){toast('Bulut yükleme hatası: '+e.message,'er');}
+  }catch(e){console.warn('Cloud save error:',e);showSyncIcon(false);}
 }
+
+function readLearn(){try{return JSON.parse(localStorage.getItem('ea_learn_prog')||'{}');}catch(e){return{};}}
+function mergeWords(cloud,local){
+  const seen=new Set((cloud||[]).map(w=>w.word.toLowerCase()));
+  return[...(cloud||[]),...local.filter(w=>!seen.has(w.word.toLowerCase()))];
+}
+
+// Buluttaki kayıtla bu cihazdakini birleştirir:
+//  - cihazda gönderilmemiş değişiklik yoksa bulut geçerli
+//  - varsa ve bulut o günden beri değişmediyse cihaz geçerli
+//  - ikisi de değiştiyse kelimeler birleşir, ilerlemede ileride olan kalır
+//  - cihazdaki veri başka bir hesaba aitse karıştırılmaz
+async function loadFromCloud(){
+  if(!sbClient||!sbUser||cloudLoading)return;
+  cloudLoading=true;
+  const uid=sbUser.id;
+  try{
+    const{data:d,error}=await sbClient.from('user_data').select('*').eq('user_id',uid).maybeSingle();
+    if(error)throw error;
+    if(sbUser?.id!==uid)return;
+    const owner=localStorage.getItem('ea_uid');
+    const foreign=!!owner&&owner!==uid;
+    const dirty=!foreign&&(!owner||localStorage.getItem('ea_dirty')==='1');
+    const sameBase=!!d&&owner===uid&&new Date(d.updated_at).getTime()===new Date(localStorage.getItem('ea_sync')||0).getTime();
+    if(foreign){
+      S.vocab=[];S.alex={turns:0,corrections:0,totalScore:0,xp:0,level:1};S.reading={count:0,wordsSaved:0};
+      S.learnerProfile=null;S.keys={groq:'',el:'',voice:''};S.msgs=[];dfWords=[];annotations={};
+      localStorage.removeItem('ea_learn_prog');
+    }
+    if(d&&!(dirty&&sameBase)){
+      const x=d.extra||{};
+      if(dirty){
+        S.vocab=mergeWords(d.vocab,S.vocab);
+        dfWords=mergeWords(d.df_words,dfWords);
+        if((d.alex?.xp||0)>=S.alex.xp)S.alex={...S.alex,...d.alex};
+        const l=S.reading,c=d.reading||{};
+        S.reading={...l,...c};
+        ['count','wordsSaved','listens'].forEach(k=>{S.reading[k]=Math.max(l[k]||0,c[k]||0);});
+        S.learnerProfile=S.learnerProfile||d.learner_profile||null;
+        Object.keys(S.keys).forEach(k=>{S.keys[k]=S.keys[k]||d.keys?.[k]||'';});
+        const learn=readLearn();
+        Object.entries(x.learn||{}).forEach(([k,v])=>{learn[k]=Math.max(learn[k]||0,v);});
+        localStorage.setItem('ea_learn_prog',JSON.stringify(learn));
+        annotations={...x.annot,...annotations};
+      }else{
+        S.vocab=d.vocab||[];dfWords=d.df_words||[];
+        S.alex={...S.alex,...d.alex};S.reading={...S.reading,...d.reading};
+        S.learnerProfile=d.learner_profile||null;S.keys={...S.keys,...d.keys};
+        localStorage.setItem('ea_learn_prog',JSON.stringify(x.learn||{}));
+        annotations=x.annot||{};
+      }
+      if(x.theme!==undefined&&!(dirty&&localStorage.getItem('ea_theme')))setTheme(x.theme);
+    }
+    localStorage.setItem('ea_uid',uid);
+    if(d)localStorage.setItem('ea_sync',d.updated_at);
+    save();dfSave();saveAnnotations(); // cloudReady henüz false: yalnızca cihaza yazar
+    cloudReady=true;
+    if(!d||dirty)await pushCloud();
+    else{localStorage.removeItem('ea_dirty');showSyncIcon(true);}
+    renderVL();refreshAlexUI();refreshHub();renderLearningPath();renderLearnSets();dfUpdateStats();dfRenderList();dfRenderPacks();
+    document.getElementById('key-tip').style.display=S.keys.groq?'none':'';
+    updateNoKey();
+  }catch(e){showSyncIcon(false);toast('Bulut yükleme hatası: '+e.message,'er');}
+  finally{cloudLoading=false;}
+}
+window.addEventListener('online',()=>{if(sbUser&&localStorage.getItem('ea_dirty')==='1'){cloudReady?pushCloud():loadFromCloud();}});
 
 function showSyncIcon(ok){
   let el=document.getElementById('sync-icon');
@@ -3388,6 +3388,7 @@ function setTheme(t){
   localStorage.setItem('ea_theme',t);
   document.getElementById('thememenu').style.display='none';
 }
+function pickTheme(t){setTheme(t);markDirty();}
 function toggleThemeMenu(){
   const m=document.getElementById('thememenu');m.style.display=m.style.display==='none'?'block':'none';
 }
@@ -3401,10 +3402,11 @@ load();
 loadAnnotations();
 dfLoad();
 dfRenderPacks();
-// Init Supabase if config saved
-const _sbUrl=localStorage.getItem('ea_sb_url');
-const _sbKey=localStorage.getItem('ea_sb_key');
-if(_sbUrl&&_sbKey) setTimeout(()=>initSupabase(_sbUrl,_sbKey),800);
+// Bulut: adres kodda yoksa daha önce elle girilmiş olanı kullan
+const _sbUrl=SUPABASE_URL||localStorage.getItem('ea_sb_url');
+const _sbKey=SUPABASE_KEY||localStorage.getItem('ea_sb_key');
+if(_sbUrl&&_sbKey)initSupabase(_sbUrl,_sbKey);
+else document.getElementById('login-btn').style.display='none';
 // Hide mic initially (only shown on Alex)
 const _fm=document.getElementById('float-mic');
 if(_fm)_fm.style.display='none';
