@@ -91,6 +91,11 @@ nav a{flex:1 1 auto;padding:0 4px;text-align:center;text-decoration:none;font-we
 dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padding:20px 24px;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);line-height:28px}dialog::backdrop{background:#0b1024b0}dialog h2{margin:0;font:700 30px/44px Kalam,cursive}dialog form{margin-bottom:16px}dialog>label{display:block;margin-top:8px}dialog>.check{display:flex}dialog h2:focus{outline:0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 18px;line-height:24px;width:max-content;max-width:calc(100vw - 32px);z-index:99}
 @media(max-width:600px){.watch,.watch>div:last-child{display:contents}.film{margin:16px -20px 16px -56px;position:sticky;top:54px;z-index:10}#pp{border-radius:0}h1{font-size:33px}.subs{gap:13px;font-size:16px}#page[data-p=alex] .ask .link{font-size:15px}
+ /* İzleme sayfası sıkışık: video, düğme ve Alex'in sorusu kaydırmadan görünsün */
+ #page:has(.film){font-size:15px;line-height:26px;padding-top:10px;background-image:linear-gradient(transparent 25px,var(--line) 25px);background-size:100% 26px}#page:has(.film) .head{min-height:40px}
+ #page .film{margin-top:0;margin-bottom:10px}#pp{min-height:44px;font-size:16px}#page:has(.film) h2{font-size:17px;line-height:26px;margin-top:20px}#page:has(.film) .hand{font-size:18px}#page:has(.film) .redpen{font-size:18px;line-height:24px}#page:has(.film) :is(.row,.caught li){min-height:44px}#page:has(.film) .btn{min-height:44px;margin:4px 0}#page #pp{margin:0}
+ .ask-v .btn{display:none} /* telefonda devam düğmesi videonun altındaki */
+ .ask-v{padding:8px 12px 10px;margin:0 0 10px;line-height:22px}.ask-v .mean{font-size:17px;line-height:23px}.ask-v .dim{font-size:13px;line-height:18px}.ask-v .opts{gap:6px;margin:6px 0}.ask-v .opts button{min-height:44px;padding:5px 12px;line-height:20px;border-width:2px}
  /* Yazarken metin bütün satırı kullanır, düğmeler altına iner */
  .ask:focus-within,.ask:has(textarea:not(:placeholder-shown),.mic[data-s]){flex-wrap:wrap;justify-content:flex-end}.ask:focus-within textarea,.ask:has(.mic[data-s]) textarea,.ask textarea:not(:placeholder-shown){flex:1 0 100%}}
 @media(min-width:900px){
@@ -109,7 +114,7 @@ dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padd
 <dialog id="settings" aria-label="Ayarlar"></dialog>
 <p id="toast" role="status" hidden></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="content.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="content.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
