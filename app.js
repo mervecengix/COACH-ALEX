@@ -202,17 +202,30 @@ function speak(text,{rate=S.reading.speed||.9,done}={}){
   wait?setTimeout(start,wait):start();
 }
 function hush(){const j=speaking;speaking=null;clearTimeout(speakTimer);const y=window.speechSynthesis;if(y?.speaking||y?.pending)y.cancel();j?.done?.();}
+// Mikrofon düğmesi: sönük, açılıyor, dinliyor. "Dinliyorum" ancak tarayıcı gerçekten dinlemeye başlayınca yazar.
+const micBtn=(act,label,show)=>`<button type="button" class="mic${show?' wide':''}" data-a="${act}" data-l="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span role="status">${show?label:''}</span></button>`;
+function micState(b,st){
+  const l=b.dataset.l,t={open:'Açılıyor…',on:'Dinliyorum…'}[st];
+  st?b.dataset.s=st:delete b.dataset.s;b.setAttribute('aria-label',st?'Dinlemeyi bitir':l);
+  b.querySelector('span').textContent=t||(b.classList.contains('wide')?l:'');
+}
 let rec=null;
-function listen(input,btn){
+function listen(input,btn,{once,heard,after}={}){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return toast('Mikrofon için Chrome ya da Safari gerekli');
-  if(rec){rec.stop();return;}
+  // Safari bazen bittiğini haber vermez; düğme yanık kalmasın
+  if(rec){const old=rec;try{old.stop();}catch{}setTimeout(()=>old.finish(),1500);return;}
   hush();
-  rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
-  rec.onresult=e=>{input.value=[...e.results].map(r=>r[0].transcript).join('');grow(input);};
-  rec.onerror=e=>{if(e.error==='not-allowed')toast('Mikrofon izni kapalı. Adres çubuğundaki kilitten izin ver');};
-  rec.onend=()=>{rec=null;btn.classList.remove('on');btn.textContent='Konuş';};
-  rec.start();btn.classList.add('on');btn.textContent='Bitir';
+  const me=rec=new SR();let err='',late;
+  me.lang='en-US';me.continuous=!once;me.interimResults=true;
+  const before=input.value?input.value.trim()+' ':'';
+  me.finish=()=>{if(me.over)return;me.over=true;clearTimeout(late);if(rec===me)rec=null;micState(btn,'');if(err)toast(err);after?.(input.value);};
+  me.onstart=()=>{if(me.over)return;micState(btn,'on');clearTimeout(late);late=setTimeout(()=>{err='Seni duyamadım. Mikrofona biraz yaklaşıp yeniden dene';try{me.abort();}catch{}me.finish();},12000);};
+  me.onresult=e=>{if(me.over)return;clearTimeout(late);input.value=before+[...e.results].map(r=>r[0].transcript).join('');grow(input);heard?.(input.value);};
+  me.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')err='Mikrofon izni kapalı. Safari\'de adres çubuğundaki menüden siteye mikrofon izni ver';else if(e.error==='no-speech')err='Seni duyamadım, yeniden dene';else if(e.error!=='aborted')err='Mikrofon açılamadı, yeniden dene';};
+  me.onend=me.finish;
+  micState(btn,'open');late=setTimeout(()=>{err='Mikrofon açılamadı, sayfayı yenileyip yeniden dene';try{me.abort();}catch{}me.finish();},8000);
+  try{me.start();}catch{err='Mikrofon açılamadı, yeniden dene';me.finish();}
 }
 
 // ─── Coach Alex
@@ -429,7 +442,7 @@ alex(){
   ${p?.currentTopic?`<p class="dim">Konu: ${esc(p.currentTopic)}, ${p.topicHits||0}/${GOAL} iyi cevap</p>`:''}
   ${needKey()}
   <div id="log">${empty?`<p class="alex">Selam! Aklına geleni İngilizce yaz, takıldığın yere Türkçesini koy. Gerisini birlikte hallederiz.</p>${p?'':`<p>Nereden başlayacağımızı bilmek için dört kısa soruyla seviyeni ölçebilirim.</p><button class="btn" data-a="test">Seviyemi ölç</button>`}<div class="ideas">${['Yesterday I ','My favourite film is ','Next weekend I am going to '].map(x=>`<button class="link hand" data-a="idea">${x}…</button>`).join('')}</div>`:chatHtml()}</div><div id="live" aria-live="polite"></div>
-  <form id="ask" class="ask"><textarea id="say" rows="1" placeholder="İngilizce yaz" aria-label="Alex'e mesaj"></textarea><button type="button" class="link" data-a="mic">Konuş</button><button class="btn">Gönder</button></form>`;
+  <form id="ask" class="ask"><textarea id="say" rows="1" placeholder="İngilizce yaz" aria-label="Alex'e mesaj"></textarea>${micBtn('mic','Konuş')}<button class="btn">Gönder</button></form>`;
 },
 kelimeler(){
   const s=route.s,top=subs('kelimeler',SUB.kelimeler);
@@ -739,7 +752,7 @@ function dictHtml(){
 }
 function shadowHtml(){
   H??={q:mix(SHAD_SENTENCES),i:0};const x=H.q[H.i%H.q.length];
-  return `<div class="head"><h1>Sesli tekrar</h1><span class="dim">${H.i%H.q.length+1}/${H.q.length}</span></div><p>Dinle, sonra aynı tonlamayla sesli söyle.</p>${/iPhone|iPad/.test(navigator.userAgent)?'<p class="dim">Ses gelmezse iPhone\'un sessiz modunu kapat.</p>':''}<p class="hand huge">${esc(x.s)}</p><p>${esc(x.tr)}</p><div class="row"><button class="btn play" data-a="play" data-v="${esc(x.s)}">Dinle</button><button class="link" data-a="sayIt">Söyle, kontrol edelim</button>${speeds()}</div><p id="heard" class="redpen" aria-live="polite"></p><button class="btn ghost" data-a="nextH">Sonraki</button>`;
+  return `<div class="head"><h1>Sesli tekrar</h1><span class="dim">${H.i%H.q.length+1}/${H.q.length}</span></div><p>Dinle, sonra aynı tonlamayla sesli söyle.</p>${/iPhone|iPad/.test(navigator.userAgent)?'<p class="dim">Ses gelmiyorsa iPhone\'un sessiz modunu kapat.</p>':''}<p class="hand huge">${esc(x.s)}</p><p>${esc(x.tr)}</p><div class="row"><button class="btn play" data-a="play" data-v="${esc(x.s)}">Dinle</button>${speeds()}</div>${micBtn('sayIt','Söyle, kontrol edelim',1)}<p id="heard" class="redpen" aria-live="polite"></p><button class="btn ghost" data-a="nextH">Sonraki</button>`;
 }
 
 // ─── Tıklamalar
@@ -828,7 +841,14 @@ keep(v,b){const[w,m,ex,def]=JSON.parse(v);if(addWord(w,m,{ex:ex||'',def:def||''}
   ansL(v){const x=L.q[L.i];L.a=v;L.sown=false;if(v===x.ans)L.ok++;else if(x.w&&!findWord(x.w[0])){plant(...x.w);L.sown=true;}heard();render();},
   nextL(){if(LT==='metin')heard();L.i++;L.a=null;hush();render();},relisten(){L=null;render();},
   checkD(){const v=$('#dt').value;if(!v.trim())return toast('Önce duyduğunu yaz');D.a=v;heard();render();},nextD(){D.i++;D.a=null;hush();render();},
-  sayIt(v,b){const x=H.q[H.i%H.q.length],box={value:'',style:{}};if(rec)return rec.stop();listen(box,b);if(rec){const end=rec.onend;rec.onend=()=>{end();b.textContent='Söyle, kontrol edelim';if(!box.value||!$('#heard'))return;const a=plain(x.s),h=plain(box.value),miss=a.filter(w=>!h.includes(w));$('#heard').textContent=miss.length?`Duyduğum: ${box.value}. Şunları yeniden dene: ${miss.join(', ')}`:'Her kelimeyi anladım!';};}},
+  sayIt(v,b){
+    const x=H.q[H.i%H.q.length],box={value:'',style:{}},say=t=>{if($('#heard'))$('#heard').textContent=t;};if(!rec)say('');
+    listen(box,b,{once:1,heard:t=>say(`Duyduğum: ${t}`),after:t=>{
+      if(!t)return;
+      const h=plain(t),miss=plain(x.s).filter(w=>!h.includes(w));
+      say(miss.length?`Duyduğum: ${t}. Şunları yeniden dene: ${miss.join(', ')}`:'Her kelimeyi anladım!');
+    }});
+  },
   nextH(){heard();H.i++;hush();render();},
   async signOut(){if(!confirm('Bütün uygulamalardan çıkış yapılsın mı?'))return;await sb.auth.signOut();A.close();toast('Çıkış yapıldı');}
 };
