@@ -581,7 +581,7 @@ function videosHtml(){
 }
 function watchHtml(v){
   return `<div class="head"><a class="link" href="#video">Videolarım</a><a class="link soft" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">YouTube'da aç</a></div>
-  <div class="watch"><div class="screen"><div id="player"></div></div><div><p id="vErr" class="redpen" role="alert"></p><div id="vq" aria-live="polite">${askHtml(v)}</div></div></div>
+  <div class="watch"><div class="film"><div class="screen"><div id="player"></div></div><button id="pp" class="btn" data-a="playPause" disabled>Başlat</button></div><div><p id="vErr" class="redpen" role="alert"></p><div id="vq" aria-live="polite">${askHtml(v)}</div></div></div>
   <div class="spread"><section><h2>Takıldığın kelime</h2><label for="vw">Duyduğunu yaz, bahçene ekeyim, anlamını da bulayım</label><input id="vw" class="field hand" autocapitalize="off" autocomplete="off" spellcheck="false" data-enter="catchWord"><button class="btn" data-a="catchWord">Bahçeme ek</button><div id="vc">${caughtHtml(v)}</div>
   <div class="row"><button class="btn ghost" data-a="watched">İzledim</button>${aiReady()?'<button class="link" data-a="talkVideo">Alex\'le konuş</button>':''}</div></section>
   <section id="vp">${phrasesHtml(v)}</section></div><section id="vt">${scriptHtml(v)}</section>`;
@@ -667,7 +667,7 @@ async function startPlayer(){
   try{await loadYT();}catch(e){if($('#vErr'))$('#vErr').textContent=e.message;return;}
   if(route.s!==v.id||!$('#player')||player)return;
   player=new YT.Player('player',{videoId:v.id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,hl:'tr',cc_lang_pref:'en',start:from,origin:location.origin},
-    events:{onError:e=>{if(!$('#vErr'))return;$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';if([100,101,150].includes(e.data))$('#vErr').insertAdjacentHTML('beforeend','<br><button class="btn" data-a="nextTip">Başka video aç</button>');}}});
+    events:{onReady:()=>{if($('#pp'))$('#pp').disabled=false;},onStateChange:e=>{running=e.data===1||e.data===3;if($('#pp'))$('#pp').textContent=running?'Durdur':'Başlat';},onError:e=>{if(!$('#vErr'))return;$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';if([100,101,150].includes(e.data))$('#vErr').insertAdjacentHTML('beforeend','<br><button class="btn" data-a="nextTip">Başka video aç</button>');}}});
   let n=0,last=-1;
   ticker=setInterval(()=>{
     const t=now();if(!t)return;
@@ -681,9 +681,9 @@ async function startPlayer(){
 function stopPlayer(){
   clearInterval(ticker);if(!player)return;
   const v=S.videos.find(x=>x.id===playing);if(v&&now()){v.pos=now();save();}
-  try{player.destroy();}catch{}player=null;
+  try{player.destroy();}catch{}player=null;running=false;
 }
-let playing='';
+let playing='',running=false; // running: video şu an oynuyor mu
 async function videoTitle(v){ // YouTube'un oEmbed adresi; cevap gelmezse listede küçük resim yeter
   try{const d=await(await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+v.id))).json();if(d.title){v.title=d.title;save();}}catch{}
 }
@@ -742,6 +742,13 @@ const A={
   prepare(){prepare(thisVideo());},
   askNow(){const v=thisVideo();ask(v,v.qs.findIndex(q=>q.a===undefined));},
   ansV(x){const v=thisVideo(),q=v.qs[asking];q.a=x;save();drawAsk();},
+  // YouTube oynatıcının önüne görünmez bile olsa bir şey koymaya izin vermiyor; bu yüzden düğme hemen altında
+  playPause(){
+    if(!player?.playVideo)return;
+    if(running)return player.pauseVideo();
+    if(asking>=0&&thisVideo()?.qs?.[asking]?.a!==undefined){asking=-1;drawAsk();}
+    const p=player;p.playVideo();setTimeout(()=>{if(player===p&&!running)toast('İlk seferinde videonun üstündeki oynat işaretine dokun, sonra bu düğme çalışır');},2500);
+  },
   goOn(){asking=-1;drawAsk();try{player?.playVideo?.();}catch{}},
   again20(t){asking=-1;drawAsk();A.jump(t);},
   watched(){const v=thisVideo(),q=v.qs?.findIndex(x=>x.a===undefined)??-1;if(q>=0&&!v.rest){v.rest=1;toast('Bitirmeden kalan sorulara bakalım');return ask(v,q);}v.done=1;S.reading.listens=(S.reading.listens||0)+1;bump('v');const n=caught.filter(w=>w.meaning&&S.words.includes(w));if(n.length){toast(`${n.length} kelime yakaladın, hemen bir tekrar edelim`);A.harvest();}else{go('video');toast('İzledin olarak işaretlendi');}},
@@ -762,7 +769,7 @@ keep(v,b){const[w,m,ex,def]=JSON.parse(v);if(addWord(w,m,{ex:ex||'',def:def||''}
   harvest(){startReview(caught.filter(w=>w.meaning&&S.words.includes(w)));caught=[];keepR=true;go('kelimeler','tekrar');},
   checkR(){const v=$('#ra').value;if(!v.trim())return;R.a=v;speak(R.q[R.i].word);render();},
   dunno(){R.a='';speak(R.q[R.i].word);render();},
-  idea(v,b){const t=$('#say');t.value=b.textContent.replace('…','');t.focus();},
+  idea(v,b){const t=$('#say');t.value=b.textContent.replace('…','');grow(t);t.focus();},
   mic:(v,b)=>listen($('#say'),b),
   newChat(){if(confirm('Bu sohbet silinip boş sayfa açılsın mı?')){S.chat=[];S.testing=false;save();render();}},
   test(){if(!aiReady())return openSettings();if(busy)return;S.chat=[];S.testing=true;if(route.p!=='alex'){location.hash='#alex';setTimeout(()=>send('Merhaba, seviyemi ölçer misin?',1),60);}else send('Merhaba, seviyemi ölçer misin?',1);},
@@ -919,7 +926,11 @@ addEventListener('online',()=>{fillAt=0;fillWords();if(user&&localStorage.getIte
 
 // ─── Çizim ve olaylar
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true;},3200);}
-const grow=t=>{if(t.scrollHeight){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px';}};
+const grow=t=>{
+  if(!t.scrollHeight)return;
+  const y=scrollY,h=t.offsetHeight;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,156)+t.offsetHeight-t.clientHeight+'px';
+  if(t.offsetHeight!==h)scrollTo(0,y+t.offsetHeight-h); // kutu büyüdükçe Alex'in sorusu altında kalmasın
+};
 const toEnd=()=>scrollTo(0,document.body.scrollHeight);
 function render(){
   $('#pop')?.remove();
@@ -934,6 +945,7 @@ function onRoute(){
   tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?toEnd():scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
+document.addEventListener('mousedown',e=>{if(e.target.closest('.ask button'))e.preventDefault();}); // düğmeye basınca klavye kapanıp kutu kaymasın
 addEventListener('resize',()=>{if($('#ink'))setupInk();});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
