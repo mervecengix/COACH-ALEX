@@ -130,29 +130,34 @@ const AIS=[
     req:(key,sys,msgs,stream)=>['https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       {model:'claude-haiku-5-5',max_tokens:4096,system:sys,messages:msgs.map(({role,content})=>({role,content})),stream,output_config:{effort:'low'}}],
     text:d=>{if((d.stop_reason||d.delta?.stop_reason)==='refusal')throw new Error('Claude bu mesaja cevap vermedi, başka türlü yaz');return d.delta?.text||d.content?.filter(x=>x.type==='text').map(x=>x.text).join('');}}],
-  [/^(AIza|AQ\.)/,{name:'Gemini',video:true,models:['gemini-3.8-flash','gemini-3.5-flash-lite'], // ilki yoğunsa ikincisi
+  [/^(AIza|AQ\.)/,{name:'Gemini',video:true,models:['gemini-3.5-flash-lite','gemini-3.8-flash'], // ilki en hızlısı, yoğunsa öteki; videoda sıra tersine döner
     req:(key,sys,msgs,stream,model)=>['https://generativelanguage.googleapis.com/v1beta/models/'+model+':'+(stream?'streamGenerateContent?alt=sse':'generateContent'),{'x-goog-api-key':key},
-      {systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[...(m.video?[{file_data:{file_uri:m.video}}]:[]),{text:m.content}]})),generationConfig:{maxOutputTokens:msgs.some(m=>m.long)?8192:4096,thinkingConfig:{thinkingLevel:'low'},...(msgs.some(m=>m.video)?{mediaResolution:'MEDIA_RESOLUTION_LOW'}:{})}}],
+      {systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[...(m.video?[{file_data:{file_uri:m.video}}]:[]),{text:m.content}]})),generationConfig:{maxOutputTokens:msgs.some(m=>m.long)?8192:4096,thinkingConfig:{thinkingLevel:/lite/.test(model)?'minimal':'low'},...(msgs.some(m=>m.video)?{mediaResolution:'MEDIA_RESOLUTION_LOW'}:{})}}],
     text:d=>d.candidates?.[0]?.content?.parts?.filter(x=>!x.thought).map(x=>x.text||'').join('')}],
   [/^sk-/,openaiLike('ChatGPT','https://api.openai.com/v1/chat/completions','gpt-5.4-mini')]
 ];
 const aiKey=()=>S.keys.ai??S.keys.groq??'',aiOf=key=>AIS.find(([re])=>re.test(key))?.[1],aiReady=()=>!!aiKey();
-let slow=1;
+let slow=1,patience=8e3; // patience: bu süre içinde ses çıkmazsa öteki modele geçilir
 async function ai(msgs,sys,onText){
   const key=aiKey(),api=aiOf(key);
   if(!key)throw new Error('Önce ayarlardan yapay zekâ anahtarını gir');
   if(!api)throw new Error('Bu anahtar tanınmadı. Claude, Gemini, ChatGPT ya da Groq anahtarı gir');
-  const models=api.models||[''];let res;
+  const long=msgs.some(m=>m.long),models=long&&api.models?[...api.models].reverse():api.models||[''];let res;
   // Yoğunluk geçicidir: önce varsa öteki model, sonra kısa aralarla yeniden denenir
   for(const[i,wait]of[0,models[1]?0:1500,2500,4000].entries()){
     if(wait)await new Promise(ok=>setTimeout(ok,wait*slow));
     const[url,headers,body]=api.req(key,sys,msgs,!!onText,models[i%models.length]);
-    res=await fetch(url,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{throw new Error(api.name+' servisine ulaşılamadı, internetini kontrol et');});
+    const stop=new AbortController(),late=models[1]&&!long&&i<3?setTimeout(()=>stop.abort(),patience):0;
+    res=await fetch(url,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body),signal:stop.signal}).catch(()=>{
+      if(stop.signal.aborted)return null;
+      throw Object.assign(new Error(api.name+' servisine ulaşılamadı, internetini kontrol et'),{later:1});
+    });
+    clearTimeout(late);if(!res)continue;
     if(res.status<500&&!(res.status===429&&models[1]&&!i))break;
   }
   if(!res.ok){
     const m=(await res.json().catch(()=>({}))).error?.message||'';console.warn(api.name,res.status,m);
-    throw Object.assign(new Error(res.status>=500?`${api.name} şu an çok yoğun. Birkaç dakika sonra yeniden dene`:res.status===401||res.status===403||/api key/i.test(m)?`${api.name} anahtarı kabul edilmedi, ayarlardan kontrol et`:/credit|quota|billing/i.test(m)?`${api.name} kullanım hakkın şimdilik dolmuş, daha sonra yeniden dene`:res.status===429?`${api.name} sınırı doldu, biraz sonra yeniden dene`:`${api.name} cevap veremedi, biraz sonra yeniden dene (${res.status})`),{busy:res.status>=500});
+    throw Object.assign(new Error(res.status>=500?`${api.name} şu an çok yoğun. Birkaç dakika sonra yeniden dene`:res.status===401||res.status===403||/api key/i.test(m)?`${api.name} anahtarı kabul edilmedi, ayarlardan kontrol et`:/credit|quota|billing/i.test(m)?`${api.name} kullanım hakkın şimdilik dolmuş, daha sonra yeniden dene`:res.status===429?`${api.name} sınırı doldu, biraz sonra yeniden dene`:`${api.name} cevap veremedi, biraz sonra yeniden dene (${res.status})`),{busy:res.status>=500,later:res.status>=500||res.status===429});
   }
   if(!onText)return api.text(await res.json())||'';
   const rd=res.body.getReader(),dec=new TextDecoder();let full='',rest='';
@@ -589,13 +594,14 @@ function phrasesHtml(v){
   return `<h2>Bu videodan ifadeler</h2>${l.map(x=>`<div class="tip"><p class="hand"><mark>${esc(x[0])}</mark>: ${esc(x[1])}</p><p>${esc(x[2])}</p><div class="row know"><button class="link" data-a="keep" data-v="${esc(JSON.stringify(x))}">Bilmiyordum, ek</button><button class="link soft" data-a="known" data-v="${esc(x[0])}">Biliyorum</button>${x[3]?`<button class="link soft" data-a="jump" data-v="${Math.max(0,x[3]-2)}">${clock(x[3])}</button>`:''}</div></div>`).join('')}`;
 }
 // Alex'in soruları. Cevabı videoda söylenince video durur ve soru sorulur.
-let asking=-1,prep='',prepErr='';
+let asking=-1,prep='',prepErr='',prepLate=0,prepTimer; // prepLate: yoğunluk yüzünden kaçıncı kez bekleniyor
 function askHtml(v){
   const q=v.qs?.[asking];
   if(q)return `<div class="ask-v"><p class="dim">Alex soruyor, ${asking+1}/${v.qs.length}</p><p class="mean">${esc(q.q)}</p><div class="opts">${q.opts.map(o=>`<button data-a="ansV" data-v="${esc(o)}"${q.a!==undefined?' disabled':''} class="${q.a!==undefined?(o===q.ans?'ok':o===q.a?'bad':''):''}">${esc(o)}</button>`).join('')}</div>${q.a!==undefined?`<p class="redpen">${q.a===q.ans?'Doğru! ':''}${esc(q.exp||'')}</p><div class="row"><button class="btn" data-a="goOn">Videoya devam</button>${q.a!==q.ans&&q.t?`<button class="link" data-a="again20" data-v="${Math.max(0,q.t-15)}">Orayı yeniden izle</button>`:''}</div>`:''}</div>`;
-  if(prep===v.id)return '<p class="alex dim">Alex videoya bakıp sorularını hazırlıyor, sen izlemeye başla…</p>';
+  if(prep===v.id&&!prepLate)return '<p class="alex dim">Alex videoya bakıp sorularını hazırlıyor, sen izlemeye başla…</p>';
   if(!canRead(v))return `<p>Alex'in sana soru sorabilmesi için videoda ne dendiğini bilmesi gerekiyor. ${aiReady()?'Aşağıya videonun dökümünü yapıştır':'Ayarlardan yapay zekâ anahtarını gir, sonra aşağıya videonun dökümünü yapıştır'}. Gemini anahtarı videoyu kendisi izleyebildiği için döküm istemez.</p>${aiReady()?'':'<button class="link" data-a="settings">Anahtarı gir</button>'}`;
-  if(prepErr)return `<p class="redpen">${esc(prepErr)}</p><button class="btn ghost" data-a="prepare">Yeniden dene</button>`;
+  if(prepLate)return `<p>${aiOf(aiKey())?.name} şu an çok yoğun, sorularım biraz gecikiyor. Sen izlemeye devam et, kendim yeniden deniyorum ve hazır olunca soracağım. Bir şey kopyalaman gerekmiyor.</p><button class="link" data-a="talkVideo">Beklemeden Alex'le konuş</button>`;
+  if(prepErr)return `<p class="redpen">${esc(prepErr)}</p><div class="row"><button class="btn ghost" data-a="prepare">Yeniden dene</button><button class="link" data-a="talkVideo">Alex'le konuş</button></div>`;
   if(!v.qs)return '';
   const left=v.qs.filter(x=>x.a===undefined).length,right=v.qs.filter(x=>x.a===x.ans).length;
   return left?`<div class="row"><p>${left} soru hazır. Video ilerledikçe durdurup soracağım.</p><button class="link" data-a="askNow">Şimdi sor</button></div>`:`<div class="row"><p class="redpen">${right}/${v.qs.length} doğru!</p><button class="link" data-a="prepare">Yeni sorular sor</button></div>`;
@@ -608,7 +614,7 @@ function ask(v,i){
 }
 async function prepare(v){
   if(prep||!canRead(v))return;
-  prep=v.id;prepErr='';asking=-1;drawAsk();
+  clearTimeout(prepTimer);prep=v.id;prepErr='';asking=-1;if(!prepLate)drawAsk();
   try{
     const at=now(),from=v.text&&v.qs?lines.filter(l=>l.at===null||l.at>=at-30):[],src=v.text?(from.length?from:lines).map(l=>(l.at===null?'':clock(l.at)+' ')+l.text).join('\n').slice(0,12000):'';
     const skip=(v.phr||[]).map(p=>p[0]),old=(v.qs||[]).map(q=>q.q);
@@ -619,9 +625,13 @@ qs: 6 questions in video order, spread over the whole video. Mix what happened, 
 phr: 6 everyday expressions really said in it, mostly phrasal verbs and fixed phrases.
 If you cannot tell what is said, return {"qs":[],"phr":[]}. No markdown.`,{long:1,...(v.text?{}:{video:'https://www.youtube.com/watch?v='+v.id})});
     const qs=(d.qs||[]).filter(q=>q.q&&q.opts?.includes(q.ans)).map(q=>({t:secs(q.t),q:q.q,opts:mix(q.opts),ans:q.ans,exp:q.exp||''}));
-    if(!qs.length)throw new Error('Bu videoda ne dendiğini çıkaramadım. Dökümünü yapıştırırsan sorularımı hazırlarım.');
+    if(!qs.length)throw new Error('Bu videoda ne dendiğini çıkaramadım, sorularımı hazırlayamadım.');
     v.qs=qs;v.phr=[...(d.phr||[]).filter(p=>p.w&&p.tr&&!skip.includes(p.w)).map(p=>[p.w,p.tr,p.ex||'',secs(p.t)]),...(v.phr||[])].slice(0,40);save();
-  }catch(e){prepErr=e instanceof SyntaxError||e instanceof TypeError?'Sorular okunamadı.':e.message;}
+    prepLate=0;
+  }catch(e){
+    if(e.later&&thisVideo()===v&&prepLate<20){prepLate++;prepTimer=setTimeout(()=>{if(thisVideo()===v)prepare(v);},Math.min(20*prepLate,120)*1e3*slow);}
+    else{prepLate=0;prepErr=e instanceof SyntaxError||e instanceof TypeError?'Sorular okunamadı.':e.message;}
+  }
   prep='';
   if(thisVideo()===v){drawAsk();if($('#vp'))$('#vp').innerHTML=phrasesHtml(v);}
 }
@@ -638,7 +648,10 @@ function parseScript(t){
 }
 function scriptHtml(v){
   lines=v.text?parseScript(v.text):[];
-  if(!v.text)return `<h2>Videonun dökümü</h2><ol class="steps"><li>YouTube\'da videonun açıklamasını aç, "Transkripti göster"e bas.</li><li>Çıkan yazıların hepsini seçip kopyala.</li><li>Buraya yapıştır. Artık her kelimeye dokunabilirsin.</li></ol><label for="vs">Döküm</label><textarea id="vs" class="field" rows="4"></textarea><button class="btn ghost" data-a="saveScript">Dökümü ekle</button>`;
+  if(!v.text){
+    const how=`<ol class="steps"><li>YouTube'da videonun açıklamasını aç, "Transkripti göster"e bas.</li><li>Çıkan yazıların hepsini seçip kopyala.</li><li>Buraya yapıştır. Artık her kelimeye dokunabilirsin.</li></ol><label for="vs">Döküm</label><textarea id="vs" class="field" rows="4"></textarea><button class="btn ghost" data-a="saveScript">Dökümü ekle</button>`;
+    return aiOf(aiKey())?.video?`<details class="own"><summary>Bilgisayardaysan dökümü de ekleyebilirsin</summary><p>Şart değil, Alex videoyu kendisi izliyor. Döküm eklersen her kelimeye dokunabilirsin.</p>${how}</details>`:`<h2>Videonun dökümü</h2><p class="dim">Telefonda kopyalanmıyor, bunu bilgisayarda yap.</p>${how}`;
+  }
   const mine=new Set(S.words.map(w=>w.word.toLowerCase()));
   return `<div class="head"><h2>Videonun dökümü</h2><button class="link soft" data-a="dropScript">Sil</button></div><p class="dim">Kelimeye dokun, bahçene ekilsin. Saate dokun, video oraya gitsin.</p><div class="script">${lines.map((l,i)=>`<div class="line" data-i="${i}">${l.at===null?'':`<button class="link soft" data-a="jump" data-v="${l.at}">${clock(l.at)}</button>`}<p class="tap">${taps(l.text,mine)}</p></div>`).join('')}</div>`;
 }
@@ -917,7 +930,7 @@ function render(){
 function onRoute(){
   const[p,...s]=location.hash.slice(1).split('/');hush();rec?.stop();
   stopPlayer();const same=route.p===p;route={p:V[p]?p:'bugun',s:p==='video'?s[0]||'':s.join('/'),t:p==='video'?s[1]:0};playing=route.p==='video'?route.s:'';
-  if(!keepR)R=null;keepR=false;asking=-1;prepErr='';if(!/^(oku\/(\d+|metin)|video\/.+)$/.test(route.p+'/'+route.s))caught=[];
+  if(!keepR)R=null;keepR=false;asking=-1;prepErr='';prepLate=0;clearTimeout(prepTimer);if(!/^(oku\/(\d+|metin)|video\/.+)$/.test(route.p+'/'+route.s))caught=[];
   tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?toEnd():scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
