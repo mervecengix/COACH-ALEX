@@ -268,7 +268,7 @@ function chatHtml(){
     if(m.hide)return;
     if(m.role==='user'){
       const next=S.chat[i+1],p=next?.role==='assistant'&&!next.test?parseAlex(next.content):null,k=marked(m.content,p?.fixes);
-      h+=`<div class="mine${k.n?' has':''}">${k.html}${p?.score?`<span class="score">${p.score}/10</span>`:''}</div>`;
+      h+=`<div class="mine${k.n?' has':''}"><span class="me">${k.html}</span>${p?.score?`<span class="score">${p.score}/10</span>`:''}</div>`;
     }else if(m.note)h+=`<p class="redpen">${esc(m.content)}</p>`;
     else if(m.test)h+=`<p class="alex">${fmt(m.content)}</p>`;
     else h+=answerHtml(parseAlex(m.content));
