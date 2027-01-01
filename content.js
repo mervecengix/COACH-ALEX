@@ -274,3 +274,32 @@ const SHAD_SENTENCES=[
   {s:'The results were far more surprising than expected.',tr:'Sonuçlar beklenenden çok daha şaşırtıcıydı.'},
   {s:'Let me give you a concrete example to illustrate this.',tr:'Bunu açıklamak için somut bir örnek vereyim.'}
 ];
+
+// Alex'in video önerileri: [YouTube kimliği, başlık, seviye, tür]. Seviyesi boş olan herkese ilk önerilir.
+// Yeni video eklemek için bir satır ekle; açılmayan video uygulamada kendiliğinden atlanır.
+const VIDEOS = [
+  ["LOCBfZJY0f8", "Senin gönderdiğin video", "", "ilk bunu dene"],
+  ["5QfFI370oOc", "My Daily Routine in English", "A2", "günlük hayat"],
+  ["CJoVQHh4H2E", "Slow English Podcast: My day!", "A2", "günlük hayat"],
+  ["w8MrmWXp6ao", "My Morning Routine in Easy English", "A2", "günlük hayat"],
+  ["V7sLqYbyv8I", "Daily Life: Slow English Conversation Practice", "A2", "sohbet"],
+  ["wOX9bDOOoKg", "46 Easy English Phrasal Verbs for Beginners", "A2", "phrasal verb"],
+  ["NyN0-Jwmmto", "Make New Friends in English", "A2", "sohbet"],
+  ["mworzi0jO_Y", "Listen and Speak With a Natural Street Conversation", "B1", "sokakta sohbet"],
+  ["4yGsWAtt-lc", "Street Interview English listening practice", "B1", "sokak röportajı"],
+  ["qe4tXYQL5vo", "Phrasal Verbs for Everyday Life", "B1", "phrasal verb"],
+  ["hsL5BTWD_wg", "Speak English With Me around the City", "B1", "sokakta sohbet"],
+  ["FO1rII573ho", "Learn English with SLOW Interviews", "B1", "röportaj"],
+  ["k9c8eLM81PE", "Learn English With Story: Overcoming Procrastination", "B1", "hikâye"],
+  ["FX1KWR9T9GI", "English in Daily Life: 40 Phrasal Verbs", "B1", "phrasal verb"],
+  ["ZKug0nG_C3I", "Learn Real-Life British English In London!", "B2", "sokakta sohbet"],
+  ["v07kPyPkLYw", "30 Minutes of Real English Conversation", "B2", "sohbet"],
+  ["ZbiP-TBC8vw", "23 Intermediate Phrasal Verbs for Daily Use", "B2", "phrasal verb"],
+  ["5l2XY5srFNE", "Improve your English Skills Through Daily Conversations", "B2", "sohbet"],
+  ["hmOnW_nAyfU", "Master English Phrasal Verbs: Wake Up, Hang Out, Wrap Up", "B2", "phrasal verb"],
+  ["Vd6TicY5hxs", "Advanced English Conversation with Native Speakers", "C1", "sohbet"],
+  ["pI5AOXj_hMM", "Americans DON'T use advanced English, usually", "C1", "günlük dil"],
+  ["60Yf75IrWHk", "21 Advanced English Idioms", "C1", "deyimler"],
+  ["Zjymtldq-ow", "Advanced Idioms You'll Actually Use", "C1", "deyimler"],
+  ["j6iGqQ0cLE4", "Master Advanced English Listening", "C1", "dinleme"]
+];

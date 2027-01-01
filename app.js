@@ -346,7 +346,7 @@ bugun(){
     [(d.k||0)>=3,'3 yeni kelime yakala',`${Math.min(d.k||0,3)}/3, takıldığın kelimeye dokun`,(d.k||0)<3&&d.r?'#kelimeler/kesfet':'#oku/'+i],
     [d.a>=3,'Alex ile konuş',d.a>=3?'3 cevap yazdın':p?.currentTopic?`Konu: ${p.currentTopic.replace(/ \(.*/,'')}`:`${d.a}/3 cevap`,'#alex'],
     d.r?[true,'Oku',`Bugün ${d.r} metin okudun`,'#oku']:[false,`Oku: ${PASSAGES[i].title}`,`${PASSAGES[i].level}, ${PASSAGES[i].words} kelime`,'#oku/'+i],
-    [d.l>=5||d.v>0,'Dikte yap ya da video izle',d.v?'Bugün video izledin':`${Math.min(d.l,5)}/5 cümle`,S.videos.length?'#video':'#oku/dikte']];
+    [d.l>=5||d.v>0,'Dikte yap ya da video izle',d.v?'Bugün video izledin':`${Math.min(d.l,5)}/5 cümle`,aiOf(aiKey())?.video||S.videos.length?'#video':'#oku/dikte']];
   const next=steps.find(s=>!s[0]);
   return `<div class="spread"><section>
     <p class="hand date">${new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</p><h1>Bugünkü ders</h1>
@@ -515,11 +515,18 @@ const WATCH={A2:[['Yavaş İngilizce günlük vlog','slow english vlog for begin
   B1:[['Günlük hayat vlogları','day in my life vlog english'],['Sokak röportajları','easy english street interviews'],['Dizilerden phrasal verb','phrasal verbs from tv series']],
   B2:[['Arkadaş sohbeti podcastleri','casual english conversation podcast'],['Stand-up, temiz mizah','clean stand up comedy english'],['Kısa belgeseller','short documentary english']],
   C1:[['Talk show sohbetleri','talk show interview funny story'],['Hızlı ve doğal konuşma','native english fast conversation'],['Tartışma programları','english debate discussion']]};
+// Sıradaki öneriler: önce kendi seviyesi, sonra yakın seviyeler; izlenen, geçilen ve açılmayanlar çıkmaz
+function videoTips(){
+  const order=Object.keys(WATCH),at=order.indexOf(WATCH[S.profile?.level]?S.profile.level:'B1'),gone=new Set([...(S.reading.vskip||[]),...S.videos.map(v=>v.id)]);
+  return VIDEOS.filter(v=>!gone.has(v[0])).sort((a,b)=>(a[2]?1+Math.abs(order.indexOf(a[2])-at):0)-(b[2]?1+Math.abs(order.indexOf(b[2])-at):0));
+}
+const thumb=id=>`<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" width="96" height="54" loading="lazy">`;
 function videosHtml(){
-  const lv=WATCH[S.profile?.level]?S.profile.level:'B1';
-  return `<div class="spread"><section><h1>Video</h1><label for="yt">YouTube bağlantısı</label><input id="yt" class="field" type="url" autocomplete="off" placeholder="https://youtu.be/…" data-enter="openVideo"><button class="btn" data-a="openVideo">Burada izle</button>
-  ${S.videos.length?`<h2>Videolarım</h2><ul class="list vids">${S.videos.map(v=>{const n=S.words.filter(w=>w.vid===v.id).length;return`<li><a href="#video/${v.id}"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" width="96" height="54" loading="lazy"><span><b>${esc(v.title||'YouTube videosu')}</b><small>${[v.done?'izledin':v.pos?clock(v.pos)+' kaldığın yer':'yeni',n?n+' kelime':''].filter(Boolean).join(', ')}</small></span></a><button class="link soft" data-a="dropVideo" data-v="${v.id}">Kaldır</button></li>`;}).join('')}</ul>`:''}</section>
-  <section><h2>Ne izlesen?</h2><p>Seviyene göre birkaç arama. Beğendiğin videonun bağlantısını kopyalayıp buraya yapıştır.</p><ul class="list">${WATCH[lv].map(([t,q])=>`<li><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><b>${t}</b><small>${q}</small></a></li>`).join('')}</ul></section></div>`;
+  const lv=WATCH[S.profile?.level]?S.profile.level:'B1',[top,...more]=videoTips();
+  return `<div class="spread"><section><h1>Video</h1>${top?`<p>Alex bugün bunu seçti:</p><div class="pick"><button data-a="watchTip" data-v="${top[0]}" aria-label="${esc(top[1])} videosunu izle"><img src="https://i.ytimg.com/vi/${top[0]}/mqdefault.jpg" alt="" width="320" height="180"></button><p class="mean">${esc(top[1])}</p><p class="dim">${[top[2],top[3]].filter(Boolean).join(', ')}</p></div><div class="row"><button class="btn" data-a="watchTip" data-v="${top[0]}">İzle</button><button class="link" data-a="skipTip" data-v="${top[0]}">Başka bir tane seç</button></div>`:`<p>Önerilerin hepsine baktın. Yenilerini YouTube'da bulabilirsin:</p><ul class="list">${WATCH[lv].map(([t,q])=>`<li><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><b>${t}</b><small>${q}</small></a></li>`).join('')}</ul>`}
+  <details class="own"${top?'':' open'}><summary>Kendi videomu açmak istiyorum</summary><label for="yt">YouTube bağlantısı</label><input id="yt" class="field" type="url" autocomplete="off" placeholder="https://youtu.be/…" data-enter="openVideo"><button class="btn ghost" data-a="openVideo">Burada izle</button></details></section>
+  <section>${S.videos.length?`<h2>Videolarım</h2><ul class="list vids">${S.videos.map(v=>{const n=S.words.filter(w=>w.vid===v.id).length;return`<li><a href="#video/${v.id}">${thumb(v.id)}<span><b>${esc(v.title||'YouTube videosu')}</b><small>${[v.done?'izledin':v.pos?clock(v.pos)+' kaldığın yer':'yeni',n?n+' kelime':''].filter(Boolean).join(', ')}</small></span></a><button class="link soft" data-a="dropVideo" data-v="${v.id}">Kaldır</button></li>`;}).join('')}</ul>`:''}
+  ${more.length?`<h2>Sıradaki öneriler</h2><ul class="list vids">${more.slice(0,5).map(v=>`<li><button data-a="watchTip" data-v="${v[0]}">${thumb(v[0])}<span><b>${esc(v[1])}</b><small>${[v[2],v[3]].filter(Boolean).join(', ')}</small></span></button></li>`).join('')}</ul>`:''}</section></div>`;
 }
 function watchHtml(v){
   return `<div class="head"><a class="link" href="#video">Videolarım</a><a class="link soft" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">YouTube'da aç</a></div>
@@ -589,7 +596,7 @@ function scriptHtml(v){
   const mine=new Set(S.words.map(w=>w.word.toLowerCase()));
   return `<div class="head"><h2>Videonun dökümü</h2><button class="link soft" data-a="dropScript">Sil</button></div><p class="dim">Kelimeye dokun, bahçene ekilsin. Saate dokun, video oraya gitsin.</p><div class="script">${lines.map((l,i)=>`<div class="line" data-i="${i}">${l.at===null?'':`<button class="link soft" data-a="jump" data-v="${l.at}">${clock(l.at)}</button>`}<p class="tap">${taps(l.text,mine)}</p></div>`).join('')}</div>`;
 }
-const VIDEO_ERR={2:'Bağlantı hatalı görünüyor.',5:'Video bu tarayıcıda açılamadı.',100:'Video bulunamadı, kaldırılmış ya da gizli olabilir.',101:'Videonun sahibi başka sitelerde izlenmesine izin vermiyor. Başka bir video seç ya da YouTube\'da aç.',153:'YouTube siteyi tanıyamadı, sayfayı yenile.'};
+const VIDEO_ERR={2:'Bağlantı hatalı görünüyor.',5:'Video bu tarayıcıda açılamadı.',100:'Video bulunamadı, kaldırılmış ya da gizli olabilir.',101:'Videonun sahibi başka sitelerde izlenmesine izin vermiyor. Başka bir video açalım.',153:'YouTube siteyi tanıyamadı, sayfayı yenile.'};
 function loadYT(){
   if(window.YT?.Player)return Promise.resolve();
   return new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=()=>no(new Error('YouTube\'a ulaşılamadı, internetini kontrol et'));document.head.append(e);});
@@ -601,7 +608,7 @@ async function startPlayer(){
   try{await loadYT();}catch(e){if($('#vErr'))$('#vErr').textContent=e.message;return;}
   if(route.s!==v.id||!$('#player')||player)return;
   player=new YT.Player('player',{videoId:v.id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,hl:'tr',cc_lang_pref:'en',start:from,origin:location.origin},
-    events:{onError:e=>{if($('#vErr'))$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';}}});
+    events:{onError:e=>{if(!$('#vErr'))return;$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';if([100,101,150].includes(e.data))$('#vErr').insertAdjacentHTML('beforeend','<br><button class="btn" data-a="nextTip">Başka video aç</button>');}}});
   let n=0,last=-1;
   ticker=setInterval(()=>{
     const t=now();if(!t)return;
@@ -653,6 +660,9 @@ function shadowHtml(){
 // ─── Tıklamalar
 const thisVideo=()=>S.videos.find(x=>x.id===route.s);
 const A={
+  watchTip(id){const x=VIDEOS.find(v=>v[0]===id);if(!S.videos.some(v=>v.id===id)){const v={id,title:x[1],pos:0};S.videos=[v,...S.videos].slice(0,40);if(!x[2])videoTitle(v);save();}go('video',id);},
+  skipTip(id){S.reading.vskip=[...new Set([...(S.reading.vskip||[]),id])];save();render();},
+  nextTip(){const id=thisVideo()?.id;stopPlayer();S.videos=S.videos.filter(v=>v.id!==id);A.skipTip(id);const t=videoTips()[0];t?A.watchTip(t[0]):go('video');},
   openVideo(){
     const u=$('#yt').value,id=vidId(u);if(!id)return toast('Bu bir YouTube video bağlantısına benzemiyor');
     let v=S.videos.find(x=>x.id===id);S.videos=S.videos.filter(x=>x!==v);
