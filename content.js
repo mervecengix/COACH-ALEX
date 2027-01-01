@@ -1,11 +1,68 @@
 // Uygulamadaki hazır içerik: metinler, kelime paketleri, dinleme alıştırmaları, konu listesi.
 
+// Konular dil bilgisi başlıkları değil, günlük hayattan durumlar.
 const CURRICULUM = {
-  'A2': ['Kendini tanıtma (intro sentences)','Günlük rutinler (present simple)','Geçmiş olaylar (past simple)','Gelecek planlar (going to / will)','Soru sormak (question forms)'],
-  'B1': ['Present perfect kullanımı','Şartlı cümleler (if clauses)','Pasif yapılar (passive voice)','Bağlaçlar (linking words)','Fikir savunma (opinion expressions)'],
-  'B2': ['İleri bağlaçlar (despite, whereas)','Dolaylı anlatım (reported speech)','Akademik kelime dağarcığı','Karmaşık argüman yapıları','Nüanslı ifadeler'],
-  'C1': ['Deyimler ve kalıplar (idioms)','Akademik yazı teknikleri','Tartışma ve ikna etme','Karmaşık dilbilgisi yapıları','Üst düzey kelime dağarcığı']
+  'A2': ['Tanışma, havadan sudan sohbet','Günlük işler (get up, put on, turn off)','Kafede ve markette','Arkadaşlarla plan (hang out, come over)','Başından geçeni anlatmak'],
+  'B1': ['Plan yapmak, ertelemek (put off, call off)','Arkadaşlık ve aile (get along, make up)','İş ve okul günü (catch up, run out of)','Dertleşmek (cheer up, calm down)','Yolda ve tatilde (set off, look forward to)'],
+  'B2': ['Fikrini rahatça söylemek (bring up, go along with)','Sorun çözmek (sort out, figure out)','Hikâye anlatmak (end up, turn out)','Alışkanlıkları değiştirmek (take up, cut down on)','Samimi dil ve şakalaşma'],
+  'C1': ['Deyimlerle doğal konuşmak','Tartışırken tonu ayarlamak (back down, play down)','İkna etmek, sözünü tutmak (follow through, live up to)','Dizi ve sokak dili','İnce anlam farkları']
 };
+
+// Günlük İngilizce: [ifade, Türkçesi, örnek, seviye]
+const PHRASALS = [
+  ["get up", "yataktan kalkmak", "I get up at seven on weekdays.", "A2"],
+  ["wake up", "uyanmak", "I woke up late today.", "A2"],
+  ["hang out", "takılmak, vakit geçirmek", "We hang out at the park on Sundays.", "A2"],
+  ["come over", "(birinin evine) uğramak", "Do you want to come over tonight?", "A2"],
+  ["put on", "giymek", "Put on your jacket, it's cold.", "A2"],
+  ["take off", "çıkarmak (giysi); kalkmak (uçak)", "Take off your shoes, please.", "A2"],
+  ["turn off", "kapatmak (cihaz)", "Turn off the lights before you leave.", "A2"],
+  ["turn up", "sesini açmak; çıkagelmek", "Turn up the music, I love this song.", "A2"],
+  ["pick up", "almak, alıp gelmek", "I'll pick you up at six.", "A2"],
+  ["look for", "aramak", "I'm looking for my keys.", "A2"],
+  ["find out", "öğrenmek, ortaya çıkarmak", "I found out the truth yesterday.", "A2"],
+  ["give back", "geri vermek", "Can you give back my book?", "A2"],
+  ["sit down", "oturmak", "Sit down and tell me everything.", "A2"],
+  ["eat out", "dışarıda yemek", "We eat out once a week.", "A2"],
+  ["grab a coffee", "bir kahve içmek", "Let's grab a coffee after class.", "A2"],
+  ["no worries", "sorun değil", "No worries, take your time.", "A2"],
+  ["give up", "vazgeçmek, bırakmak", "Don't give up, you're almost there.", "B1"],
+  ["put off", "ertelemek", "I keep putting off my homework.", "B1"],
+  ["call off", "iptal etmek", "They called off the picnic because of the rain.", "B1"],
+  ["get along with", "iyi geçinmek", "I get along with my sister.", "B1"],
+  ["run out of", "bitmek, tükenmek", "We ran out of milk.", "B1"],
+  ["catch up", "arayı kapatmak, hasret gidermek", "Let's catch up this weekend.", "B1"],
+  ["cheer up", "neşelenmek, neşelendirmek", "Cheer up, tomorrow is a new day.", "B1"],
+  ["calm down", "sakinleşmek", "Calm down and take a deep breath.", "B1"],
+  ["show up", "çıkagelmek, ortaya çıkmak", "He showed up an hour late.", "B1"],
+  ["look forward to", "iple çekmek", "I'm looking forward to the holiday.", "B1"],
+  ["figure out", "çözmek, anlamak", "I can't figure out this map.", "B1"],
+  ["drop by", "uğramak", "Drop by whenever you like.", "B1"],
+  ["fall out", "arası bozulmak", "They fell out over money.", "B1"],
+  ["make up", "barışmak; uydurmak", "We argued, but we made up quickly.", "B1"],
+  ["set off", "yola çıkmak", "We set off early in the morning.", "B1"],
+  ["I'm in", "ben varım", "Pizza tonight? I'm in!", "B1"],
+  ["end up", "sonunda kendini bulmak", "We got lost and ended up at the beach.", "B2"],
+  ["turn out", "meğer öyle olmak, sonuçlanmak", "It turned out to be a great day.", "B2"],
+  ["sort out", "halletmek", "I need to sort out my room.", "B2"],
+  ["cut down on", "azaltmak", "I'm trying to cut down on sugar.", "B2"],
+  ["take up", "(hobiye) başlamak", "She took up painting last year.", "B2"],
+  ["come up with", "(fikir) bulmak", "Who came up with this idea?", "B2"],
+  ["put up with", "katlanmak", "I can't put up with the noise.", "B2"],
+  ["let down", "hayal kırıklığına uğratmak", "I don't want to let you down.", "B2"],
+  ["get over", "atlatmak", "It took me weeks to get over the flu.", "B2"],
+  ["go along with", "uymak, kabul etmek", "I'll go along with your plan.", "B2"],
+  ["bring up", "konusunu açmak", "Don't bring up work tonight.", "B2"],
+  ["it's up to you", "sana kalmış", "Cinema or dinner, it's up to you.", "B2"],
+  ["back down", "geri adım atmak", "She never backs down in an argument.", "C1"],
+  ["brush off", "geçiştirmek", "He brushed off my question.", "C1"],
+  ["play down", "önemsiz göstermek", "He played down the problem.", "C1"],
+  ["follow through", "sonunu getirmek", "She always follows through on her plans.", "C1"],
+  ["opt out", "dahil olmamayı seçmek", "You can opt out at any time.", "C1"],
+  ["live up to", "beklentiyi karşılamak", "The film lived up to the hype.", "C1"],
+  ["get away with", "yanına kâr kalmak", "You won't get away with this.", "C1"],
+  ["hit it off", "hemen kaynaşmak", "We hit it off right away.", "C1"]
+];
 
 const PASSAGES=[
   {title:'The Morning Routine',level:'A2',words:150,text:`Every morning, Sarah wakes up at seven o'clock. She gets out of bed and goes to the bathroom to wash her face and brush her teeth. Then she goes to the kitchen to make breakfast.\n\nSarah usually eats eggs and toast for breakfast. She also drinks a cup of coffee. While she eats, she reads the news on her phone.\n\nAfter breakfast, Sarah gets dressed and checks her bag. She needs her keys, her phone, and her wallet. She walks to the bus stop near her house. The bus comes at eight thirty. She arrives at the office at nine o'clock, ready to start the day.`},

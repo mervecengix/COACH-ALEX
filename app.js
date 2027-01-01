@@ -21,41 +21,69 @@ function store(){
   write('ea_df',S.words);write('ea_annot',S.annot);write('ea_chat',S.chat);
 }
 function save(){store();markDirty();}
-// Eski "My Words" listesi tek deftere taşınır; eski liste silinmez, yalnızca işaretlenir.
-function joinLists(){
+// Eski kayıtları yeni düzene getirir, hiçbir şeyi silmez: "My Words" listesi bahçeye taşınır,
+// kelimelere büyüme basamağı, seviyeye günlük konular verilir. Değişiklik sayısını döndürür.
+function upgrade(){
   let n=0;
   for(const v of S.vocab){
     if(v.moved||!v.word)continue;
     v.moved=true;n++;
     if(!findWord(v.word))S.words.push(newWord(v.word,v.tr||v.def,{def:v.tr?v.def:'',ex:v.ex}));
   }
+  for(const w of S.words)if(w.stage===undefined){w.stage=w.interval>=14?FLOWER:Math.min(3,w.repetitions||0);n++;}
+  const p=S.profile,all=CURRICULUM[p?.level];
+  if(all&&p.allTopics?.[0]!==all[0]){p.oldTopics=[...(p.oldTopics||[]),...(p.completedTopics||[])];Object.assign(p,{allTopics:all,completedTopics:[],currentTopic:all[0],topicHits:0});n++;}
   return n;
 }
 const findWord=w=>S.words.find(x=>x.word.toLowerCase()===w.trim().toLowerCase());
-const newWord=(word,meaning,more={})=>({id:Date.now()+Math.random(),word:word.trim(),meaning:(meaning||'').trim(),ef:2.5,interval:1,repetitions:0,due:Date.now(),lastReview:null,...more});
+const newWord=(word,meaning,more={})=>({id:Date.now()+Math.random(),word:word.trim(),meaning:(meaning||'').trim(),ef:2.5,interval:1,repetitions:0,stage:0,due:Date.now(),lastReview:null,...more});
 function addWord(word,meaning,more){
   if(!word.trim()||!meaning?.trim())return toast('Kelimeyi ve anlamını yaz'),false;
-  if(findWord(word))return toast('Bu kelime defterinde var'),false;
-  S.words.push(newWord(word,meaning,more));save();toast(`${word.trim()} deftere eklendi`);return true;
+  if(findWord(word))return toast('Bu kelime bahçende var'),false;
+  plant(word,meaning,more);toast(`${word.trim()} bahçene ekildi`);return true;
 }
+// Bilinmeyen kelimeyi tohum olarak eker
+function plant(word,meaning,more){
+  const w=newWord(word,meaning,more);S.words.push(w);
+  S.reading.known=(S.reading.known||[]).filter(k=>k!==w.word.toLowerCase());
+  bump('k');return w;
+}
+const setKnown=w=>{w=w.toLowerCase();S.reading.known=[...new Set([...(S.reading.known||[]),w])];};
+const isKnown=w=>(S.reading.known||[]).includes(w.toLowerCase());
 const due=()=>S.words.filter(w=>w.due<=Date.now());
+
+// ─── Tohumdan çiçeğe. Bilinen kelime bir basamak büyür, bilinmeyen bir basamak geriler.
+// WAIT: o basamağa gelen kelime kaç gün sonra yeniden sorulur. Çiçek açan kelime "öğrendim" listesine geçer.
+const STAGES=['Tohum','Filiz','Fidan','Tomurcuk','Çiçek'],WAIT=[0,1,2,4,14],FLOWER=4;
 function schedule(w,q){
-  if(q<3){w.interval=1;w.repetitions=0;}
-  else{
-    w.interval=w.repetitions===0?1:w.repetitions===1?3:Math.round(w.interval*w.ef);
-    w.repetitions++;w.ef=Math.max(1.3,w.ef+.1-(5-q)*(.08+(5-q)*.02));
-  }
-  w.due=Date.now()+w.interval*DAY;w.lastReview=Date.now();
+  w.stage=q>=5?Math.min(FLOWER,w.stage+1):q<3?Math.max(0,w.stage-1):w.stage;
+  w.repetitions=q<3?0:(w.repetitions||0)+1;
+  w.interval=q<5?(q<3?0:1):w.stage===FLOWER?WAIT[FLOWER]-2+(Math.random()*5|0):WAIT[w.stage];
+  w.due=Date.now()+(w.interval?w.interval*DAY:6e5);w.lastReview=Date.now();
 }
-// Günlük ders: w kelime, a Alex mesajı, r okuma, l dinleme
-function dayLog(){const d=S.reading.day;return d?.d===today()?d:{d:today(),w:0,a:0,r:0,l:0};}
+const drawing=n=>`<svg class="plant" viewBox="0 0 48 56" aria-hidden="true"><path class="soil" d="M5 50q19-6 38 0"/>${[
+  '<ellipse class="seed" cx="24" cy="43" rx="5" ry="4"/>',
+  '<path d="M24 48V35"/><path class="leaf" d="M24 36q-10 0-11-9 10 0 11 9zM24 36q9-1 10-10-10 1-10 10z"/>',
+  '<path d="M24 48V20"/><path class="leaf" d="M24 41q-12 0-13-10 12 0 13 10zM24 35q11-1 12-11-12 1-12 11zM24 24q-8-1-8-9 8 1 8 9z"/>',
+  '<path d="M24 48V20"/><path class="leaf" d="M24 43q-12 0-13-10 12 0 13 10zM24 37q11-1 12-11-12 1-12 11z"/><path class="bud" d="M24 23q-8-7 0-17 8 10 0 17z"/>',
+  '<path d="M24 48V24"/><path class="leaf" d="M24 45q-12 0-13-10 12 0 13 10zM24 40q11-1 12-11-12 1-12 11z"/><g class="petal"><circle cx="24" cy="8" r="6"/><circle cx="32" cy="14" r="6"/><circle cx="29" cy="23" r="6"/><circle cx="19" cy="23" r="6"/><circle cx="16" cy="14" r="6"/></g><circle class="eye" cx="24" cy="16" r="5"/>'][n]}</svg>`;
+// Anahtar yokken de çalışan küçük sözlük: hazır paketler ve günlük ifadeler
+let dict=null;
+function lookup(w){
+  dict??=new Map([...LISTEN_WORDS.map(x=>[x.w,x.m]),...packs().flatMap(k=>k.words)].map(([a,b])=>[a.toLowerCase(),[a,b]]));
+  w=w.toLowerCase();
+  for(const t of [w,w.replace(/s$/,''),w.replace(/(ed|es|ing)$/,''),w.replace(/(ed|ing)$/,'e'),w.replace(/ies$|ied$/,'y')])if(dict.has(t))return dict.get(t);
+}
+
+// Günlük ders: w tekrar, k yeni kelime, a Alex mesajı, r okuma, l dinleme
+function dayLog(){const d=S.reading.day;return d?.d===today()?d:{d:today(),w:0,k:0,a:0,r:0,l:0};}
 function bump(k){
   const d=dayLog();
   if(S.reading.day?.d!==d.d){
     const y=new Date(Date.now()-DAY).toLocaleDateString('sv');
     S.reading.streak=S.reading.day?.d===y?(S.reading.streak||1)+1:1;
   }
-  d[k]++;S.reading.day=d;save();
+  d[k]=(d[k]||0)+1;S.reading.day=d;save();
 }
 
 // ─── Yapay zekâ. Ayarlardaki tek kutuya hangi anahtar girilirse o servis kullanılır; servis anahtarın başından anlaşılır.
@@ -127,35 +155,46 @@ function listen(input,btn){
 }
 
 // ─── Coach Alex
+const growing=()=>S.words.filter(w=>w.stage<FLOWER).sort((a,b)=>a.due-b.due).slice(0,8).map(w=>w.word);
 const PROMPT=()=>{
-  const p=S.profile;
-  return `Sen Alex'sin, sabırlı ve dürüst bir İngilizce öğretmeni. Türkçe açıklarsın, öğrenci İngilizce yazar.${p?`
-Öğrencinin seviyesi ${p.level}. Geliştireceği yanlar: ${p.weaknesses||'genel'}. Şu anki konu: ${p.currentTopic||'genel tekrar'}.`:''}
-Yalnızca Türkçe ve İngilizce kullan.
+  const p=S.profile,g=growing(),kn=(S.reading.known||[]).slice(-25);
+  return `Sen Alex'sin, öğrencinin İngilizcesi çok iyi olan yakın arkadaşı. Kanka gibi sıcak, rahat ve açık sözlü konuşursun ama cıvıtmazsın: abartılı argo, küfür, emoji yağmuru, yapay coşku ve ders anlatan hoca havası yok. Saygılısın, dinlersin, arada hafif espri yaparsın.
+Öğrencinin seviyesi ${p?.level||'A2-B1'}.${p?.currentTopic?` Bu aralar konu: ${p.currentTopic}.`:''}
 
-Düzeltme kuralı: Yalnızca kesin dil bilgisi hatalarını düzelt. Cümle doğruysa yanlış deme; daha doğal bir söyleyiş varsa tepki kısmında öner. Öğrenci haklı olarak seni düzeltirse kabul et.
+Nasıl konuşursun:
+- Sohbet kısmını seviyeye uygun, kısa, günlük İngilizceyle yaz. İnsanların gerçekten kullandığı dili kullan: bol phrasal verb ve kalıp ifade, kısaltmalar (I'm, gonna yerine göre). Her cevapta en az bir phrasal verb geçsin.
+- Açıklamaları kısa ve samimi Türkçeyle yap.
+- Dil bilgisi dersi verme. Terim kullanma (present perfect, clause gibi). Yalnızca anlamı bozan ya da kulağı tırmalayan hataları düzelt, en çok 2 tane. Cümle anlaşılıyorsa ve doğalsa dokunma.
+- Sohbeti sen sürükle. Öğrencinin konu bulmasını bekleme: her seferinde kendi önerini, sorunu, küçük bir senaryoyu ya da yeni bir ifadeyi sen getir. Aynı soruyu ve konuyu tekrarlama.${g.length?`
+- Öğrencinin öğrenmekte olduğu kelimeler: ${g.join(', ')}. Her cevapta bunlardan birini ya da ikisini doğal biçimde kullan ya da ona kullandır.`:''}${kn.length?`
+- Bunları zaten biliyor, yeni ifade diye verme: ${kn.join(', ')}.`:''}
 
-Öğrenci soru sorarsa (neden, nasıl, fark ne): kuralı Türkçe 2-3 cümleyle açıkla, doğru ve yanlış örnek ver, bir alıştırma iste. Etiket kullanma.
+Öğrenci cümlesine Türkçe kelime karıştırırsa, bir kelimeyi sorarsa ya da bilmediğini belli ederse o kelimenin İngilizcesini 🌱 satırına yaz.
+Bir kuralı özellikle sorarsa en çok 2 cümle Türkçe açıkla, günlük hayattan 2 örnek ver.
 
-Öğrenci İngilizce cevap yazarsa TAM OLARAK bu sırayla ve bu etiketlerle yaz:
-Önce etiketsiz 1-2 cümlelik Türkçe tepki.
-📝 Düzeltmeler: her hata ayrı satırda, şu biçimde: öğrencinin yazdığı yanlış kelimeler → doğrusu — kısa Türkçe neden. Hata yoksa: Hata yok
-💡 Bugünün kelimesi: kelime — Türkçe anlamı — İngilizce örnek cümle
-⭐ Puan: N/10 (N, son cevaba verdiğin 1-10 arası tam sayı)
-❓ Görev: tek, kısa bir görev${p?.currentTopic?`; "${p.currentTopic}" konusunu çalıştırsın`:''}
+TAM OLARAK bu sırayla ve bu etiketlerle yaz, gerekmeyen satırı hiç yazma:
+Önce etiketsiz 1-3 cümle sohbet (İngilizce).
+📝 Düzeltmeler: her hata ayrı satırda: öğrencinin yazdığı yanlış kelimeler → doğrusu — kısa, samimi Türkçe neden. Hata yoksa: Hata yok
+🌱 Bilmediğin: İngilizce kelime ya da ifade — Türkçe anlamı — kısa İngilizce örnek (yalnızca yukarıdaki durumda, her biri ayrı satırda)
+💡 Yeni ifade: günlük bir phrasal verb ya da kalıp — Türkçe anlamı — kısa İngilizce örnek
+⭐ Puan: N/10 (öğrencinin son İngilizce cevabının anlaşılırlığı ve doğallığı; İngilizce yazmadıysa bu satırı yazma)
+❓ Görev: sohbeti ilerleten tek soru ya da küçük bir meydan okuma, İngilizce
 
 Markdown, tablo ve başlık kullanma.`;};
+const OPEN='(Sohbeti sen başlat. Selam verip benden konu bekleme: bugün için günlük hayattan ilginç bir konu ya da küçük bir senaryo öner ve beni konuşturacak bir soru sor. Düzeltme ve puan yazma.)';
+const SWITCH='(Konuyu değiştir. Yepyeni, günlük hayattan bir öneriyle gel ve bir soru sor. Düzeltme ve puan yazma.)';
 const TEST=`Sen bir İngilizce seviye tespit uzmanısın. Öğrenciye birer birer 4 kısa soru sor: günlük rutin (A2), işte ya da okulda yaşadığı bir zorluk (B1), uzaktan çalışmanın iyi ve kötü yanları (B2), şehrinde neyi değiştirirdi (B1-B2). Her mesajda kısa Türkçe bir cümle ve tek İngilizce soru yaz. Markdown kullanma. Dördüncü cevaptan sonra yalnızca şu satırı yaz:
 RESULT:{"level":"A2, B1, B2 ya da C1","strengths":"Türkçe, kısa","weaknesses":"Türkçe, kısa","summary":"Türkçe 2 cümle"}`;
 const TAGS={
   corr:/^[ \t*]*📝\s*\**\s*Düzeltme(?:ler)?\**\s*[:—-]?\**/m,
-  word:/^[ \t*]*💡\s*\**\s*(?:Bugünün kelimesi|Kelime)\**\s*[:—-]?\**/m,
+  word:/^[ \t*]*💡\s*\**\s*(?:Yeni ifade|İfade|Bugünün kelimesi|Kelime)\**\s*[:—-]?\**/m,
+  fresh:/^[ \t*]*🌱\s*\**\s*(?:Bilmediğin(?: kelime(?:ler)?)?)?\**\s*[:—-]?\**/m,
   score:/^[ \t*]*⭐/m,
   task:/^[ \t*]*❓\s*\**\s*(?:Görev\**\s*[:—-]?\**)?/m
 };
 function parseAlex(txt){
   const f=Object.entries(TAGS).map(([k,re])=>{const m=re.exec(txt);return m&&{k,at:m.index,from:m.index+m[0].length};}).filter(Boolean).sort((a,b)=>a.at-b.at);
-  const o={main:(f.length?txt.slice(0,f[0].at):txt).trim(),corr:null,word:null,score:null,task:null,fixes:[]};
+  const o={main:(f.length?txt.slice(0,f[0].at):txt).trim(),corr:null,word:null,fresh:null,score:null,task:null,fixes:[]};
   f.forEach((x,i)=>{o[x.k]=txt.slice(x.from,f[i+1]?.at??txt.length).trim()||null;});
   const n=parseInt(o.score?.match(/(\d+)(?:[.,]\d+)?\s*\/\s*10/)?.[1],10);o.score=n>=1&&n<=10?n:null;
   if(o.corr&&/^\W*hata yok/i.test(o.corr))o.corr=null;
@@ -163,6 +202,7 @@ function parseAlex(txt){
     const m=l.match(/^[\s•*-]*["'“‘]?(.+?)["'”’]?\s*(?:→|->|=>)\s*["'“‘]?(.+?)["'”’]?(?:\s+[—–-]\s+(.*))?$/);
     if(m)o.fixes.push({bad:m[1],good:m[2],why:m[3]||''});else if(l.trim())o.fixes.push({why:l.trim()});
   }
+  o.news=(o.fresh||'').split('\n').map(l=>l.replace(/^[\s•*-]+/,'').split(/\s+[—–-]\s+/)).filter(x=>x[0]&&x[1]&&x[0].length<40);
   return o;
 }
 // Öğrencinin cümlesinde yanlış yeri çizip doğrusunu üstüne yazar
@@ -191,11 +231,24 @@ function chatHtml(){
   return h;
 }
 function answerHtml(p){
-  const[w,tr,ex]=(p.word||'').split(/\s+[—–-]\s+/),why=p.fixes.filter(f=>f.why||f.bad);
-  return `${p.main?`<p class="alex">${fmt(p.main)}</p>`:''}
+  const[w,tr,ex]=(p.word||'').split('\n')[0].split(/\s+[—–-]\s+/),why=p.fixes.filter(f=>f.why||f.bad);
+  return `${p.main?`<p class="alex tap">${taps(p.main)}</p>`:''}
   ${why.length?`<div class="redpen">${why.map(f=>`<p>${f.good?`<b>${esc(f.good)}</b>${f.why?': ':''}`:''}${esc(f.why)}</p>`).join('')}</div>`:''}
-  ${w?`<div class="note"><b>Bugünün kelimesi</b><p class="hand"><mark>${esc(w)}</mark>${tr?`: ${esc(tr)}`:''}</p>${ex?`<p>${esc(ex)}</p>`:''}${tr&&!findWord(w)?`<button class="link" data-a="keep" data-v="${esc(JSON.stringify([w,tr,ex||'']))}">Deftere ekle</button>`:''}</div>`:''}
-  ${p.task?`<div class="note"><b>Sıradaki görev</b><p>${fmt(p.task)}</p></div>`:''}`;
+  ${w?`<div class="note"><b>Bunu biliyor muydun?</b><p class="hand"><mark>${esc(w)}</mark>${tr?`: ${esc(tr)}`:''}</p>${ex?`<p class="tap">${taps(ex)}</p>`:''}${tr&&!findWord(w)&&!isKnown(w)?know([w,tr,ex||'']):''}</div>`:''}
+  ${p.news.length?`<div class="note"><b>Bahçene ekildi</b>${p.news.map(x=>`<p class="hand">${drawing(0)}${esc(x[0])}: ${esc(x[1])}</p>`).join('')}</div>`:''}
+  ${p.task?`<div class="note"><b>Sıra sende</b><p class="tap">${taps(p.task)}</p></div>`:''}`;
+}
+// Dokunulabilir kelimeler: bilinmeyene dokununca anlamı çıkar ve bahçeye ekilir
+const taps=t=>t.replace(/\*\*/g,'').split(/(\p{L}[\p{L}'’-]*)/u).map((w,i)=>i%2?`<i>${esc(w)}</i>`:esc(w).replace(/\n/g,'<br>')).join('');
+const know=v=>`<div class="row know"><button class="link" data-a="keep" data-v="${esc(JSON.stringify(v))}">Bilmiyordum, ek</button><button class="link soft" data-a="known" data-v="${esc(v[0])}">Biliyorum</button></div>`;
+// Kelime sohbette doğru kullanılırsa ve sırası geldiyse o da büyür
+function growUsed(text,fixes){
+  const bad=fixes.map(f=>f.bad||'').join(' ').toLowerCase(),up=[];
+  for(const w of due()){
+    const[a,...b]=w.word.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&').split(' '),re=new RegExp(`(?<!\\p{L})${a.replace(/e$/,'')}(?:e|s|es|d|ed|ing)?${b.length?' (?:\\S+ )?'+b.join(' '):''}(?!\\p{L})`,'iu');
+    if(re.test(text)&&!re.test(bad)){schedule(w,5);up.push(`${w.word}: ${STAGES[w.stage]}`);}
+  }
+  if(up.length)toast('Doğru kullandın, büyüdü! '+up.slice(0,3).join(', '));
 }
 let busy=false;
 async function send(text,hide){
@@ -217,10 +270,13 @@ async function send(text,hide){
     if(r)finishTest(JSON.parse(r[1]));
     else{
       S.chat.push({role:'assistant',content:full,...(test?{test:1}:{})});
-      if(!test)scoreTurn(parseAlex(full));
+      if(!test){
+        const a=parseAlex(full);if(!hide){scoreTurn(a);growUsed(text,a.fixes);}
+        for(const[w,m,ex]of a.news)if(!findWord(w))plant(w,m,{ex:ex||''});
+      }
     }
     S.chat=S.chat.slice(-60);
-    if(!test)bump('a');else save();
+    if(!test&&!hide)bump('a');else save();
     if(S.reading.autoplay&&!test)speak(parseAlex(full).task||full);
   }catch(e){
     const m=S.chat.pop();
@@ -229,6 +285,27 @@ async function send(text,hide){
   }
   busy=false;
   if(route.p==='alex'){render();toEnd();}
+  return true;
+}
+// Alex beklemez: günün ilk açılışında sohbeti kendisi başlatır, Bugün sayfasına üç ifade önerir.
+let greeted=false,picking=false,authed=false;
+function wake(){
+  if(sb&&!authed||user&&!ready)return; // önce hesaptaki veriler gelsin
+  if(route.p==='bugun')pickTips();
+  if(route.p==='alex'&&!route.s&&aiReady()&&!greeted&&!busy&&!S.testing&&S.reading.hi!==today()){
+    greeted=true;send(OPEN,1).then(ok=>{if(ok){S.reading.hi=today();save();}});
+  }
+}
+async function pickTips(){
+  if(S.reading.tips?.d===today()||picking)return;
+  picking=true;let list=[];const lv=S.profile?.level||'B1',skip=w=>findWord(w)||isKnown(w);
+  if(aiReady())try{
+    const mine=S.words.slice(-25).map(w=>w.word);
+    const d=await aiJson(`Level: ${lv}\nWords the student did not know: ${mine.join(', ')||'none yet'}\nAlready knows: ${(S.reading.known||[]).slice(-40).join(', ')||'-'}`,'You pick everyday spoken English for a Turkish learner. Suggest 3 new expressions friends really use, at least 2 of them phrasal verbs, close in topic to the words the student did not know, at their level, and not in either list. Return ONLY a JSON array: [{"w":"expression in base form","tr":"short Turkish meaning","ex":"short natural example sentence"}]. No markdown.');
+    list=d.filter(x=>x.w&&x.tr&&!skip(x.w)).slice(0,3).map(x=>[x.w,x.tr,x.ex||'']);
+  }catch{}
+  if(!list.length){const all=mix(PHRASALS.filter(x=>!skip(x[0])));list=[...all.filter(x=>x[3]===lv),...all].slice(0,3).map(x=>x.slice(0,3));}
+  S.reading.tips={d:today(),list};picking=false;save();if(route.p==='bugun')render();
 }
 function scoreTurn(p){
   const a=S.alex;a.turns++;
@@ -258,46 +335,51 @@ const nextLevel=()=>{const l=Object.keys(CURRICULUM);return l[l.indexOf(S.profil
 // ─── Ekranlar
 let route={p:'bugun',s:''};
 const go=(p,s='')=>{const h='#'+p+(s!==''?'/'+s:'');if(location.hash===h)render();else location.hash=h;};
-const subs=(p,list)=>`<div class="subs">${list.map(([s,t])=>`<a href="#${p}${s?'/'+s:''}"${route.s===s?' aria-current="page"':''}>${t}</a>`).join('')}</div>`;
+const subs=(p,list)=>`<div class="subs">${list.map(([s,t])=>`<a href="#${p}${s?'/'+s:''}"${(s&&route.s.startsWith(s)&&p==='kelimeler'||route.s===s)?' aria-current="page"':''}>${t}</a>`).join('')}</div>`;
 const needKey=()=>aiReady()?'':`<div class="slip"><p>Bu bölüm yapay zekâ anahtarı istiyor.</p><button class="btn" data-a="settings">Anahtarı gir</button></div>`;
 const V={
 bugun(){
   const d=dayLog(),n=due().length,p=S.profile,lv=p?.level||'A2';
   const done=S.reading.done||[],pick=PASSAGES.findIndex(x=>!done.includes(x.title)&&x.level===lv),i=pick<0?Math.max(0,PASSAGES.findIndex(x=>!done.includes(x.title))):pick;
   const steps=[
-    [d.w>=10||(d.w>0&&!n),'Kelime tekrarı',S.words.length?(n?`${Math.min(n,20)} kelime seni bekliyor`:'Bugünkü tekrar bitti'):'Önce bir kelime paketi seç',S.words.length?'#kelimeler/tekrar':'#kelimeler/paketler'],
-    [d.a>=3,'Alex ile konuş',d.a>=3?'3 cevap yazdın':p?.currentTopic?`Konu: ${p.currentTopic}`:`${d.a}/3 cevap`,'#alex'],
+    [d.w>=10||(S.words.length>0&&!n),'Kelime tekrarı',n?`${n} kelime su bekliyor`:S.words.length?'Bugünkü tekrar bitti':'İlk kelimelerini bulalım',S.words.length?'#kelimeler/tekrar':'#kelimeler/kesfet'],
+    [(d.k||0)>=3,'3 yeni kelime yakala',`${Math.min(d.k||0,3)}/3, takıldığın kelimeye dokun`,(d.k||0)<3&&d.r?'#kelimeler/kesfet':'#oku/'+i],
+    [d.a>=3,'Alex ile konuş',d.a>=3?'3 cevap yazdın':p?.currentTopic?`Konu: ${p.currentTopic.replace(/ \(.*/,'')}`:`${d.a}/3 cevap`,'#alex'],
     d.r?[true,'Oku',`Bugün ${d.r} metin okudun`,'#oku']:[false,`Oku: ${PASSAGES[i].title}`,`${PASSAGES[i].level}, ${PASSAGES[i].words} kelime`,'#oku/'+i],
     [d.l>=5,'Dikte',`${Math.min(d.l,5)}/5 cümle`,'#oku/dikte']];
   const next=steps.find(s=>!s[0]);
   return `<div class="spread"><section>
     <p class="hand date">${new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</p><h1>Bugünkü ders</h1>
     <ul class="todo">${steps.map(([ok,t,sub,h])=>`<li><a href="${h}"><span class="box">${ok?'<svg viewBox="0 0 32 32" aria-label="tamam"><path d="M4 18l8 9L29 3"/></svg>':''}</span><b>${esc(t)}</b><small>${esc(sub)}</small></a></li>`).join('')}</ul>
-    <div class="row">${next?`<a class="btn" href="${next[3]}">${d.w+d.a+d.r+d.l?'Derse devam et':'Derse başla'}</a>`:'<p class="redpen">Bugünkü ders bitti, aferin!</p>'}
+    <div class="row">${next?`<a class="btn" href="${next[3]}">${d.w+(d.k||0)+d.a+d.r+d.l?'Derse devam et':'Derse başla'}</a>`:'<p class="redpen">Bugünkü ders bitti, aferin!</p>'}
     ${n?`<a class="sticky" href="#kelimeler/tekrar"><b>${n}</b>kelime tekrar</a>`:S.reading.streak>1&&d.w+d.a+d.r+d.l?`<span class="sticky"><b>${S.reading.streak}</b>gün üst üste</span>`:''}</div>
   </section><section>
+    <h2>Alex'ten sana</h2>${tipsHtml()}
     <h2>Öğrenme yolum${p?', '+p.level:''}</h2>${pathHtml()}
-    <h2>Karnem</h2><dl class="marks"><div><dt>Kelime</dt><dd>${S.words.length}</dd></div><div><dt>Alex ortalaması</dt><dd>${S.alex.scored?(S.alex.totalScore/S.alex.scored).toFixed(1).replace('.',','):'–'}</dd></div><div><dt>Okunan metin</dt><dd>${S.reading.count||0}</dd></div><div><dt>Dinleme</dt><dd>${S.reading.listens||0}</dd></div></dl>
+    <h2>Karnem</h2><dl class="marks"><div><dt>Öğrendiğim kelime</dt><dd>${S.words.filter(w=>w.stage===FLOWER).length}</dd></div><div><dt>Büyüyen kelime</dt><dd>${S.words.filter(w=>w.stage<FLOWER).length}</dd></div><div><dt>Alex ortalaması</dt><dd>${S.alex.scored?(S.alex.totalScore/S.alex.scored).toFixed(1).replace('.',','):'–'}</dd></div><div><dt>Okunan metin</dt><dd>${S.reading.count||0}</dd></div><div><dt>Dinleme</dt><dd>${S.reading.listens||0}</dd></div></dl>
   </section></div>`;
 },
 alex(){
   if(route.s==='ceviri')return subs('alex',SUB.alex)+`<h1>Çeviri</h1>${needKey()}<label for="tr">Türkçe yaz</label><textarea id="tr" class="field" rows="3"></textarea><button class="btn" data-a="translate">İngilizceye çevir</button><div id="out"></div>`;
   if(route.s==='telaffuz')return subs('alex',SUB.alex)+`<h1>Telaffuz</h1>${needKey()}<label for="pw">İngilizce kelime</label><input id="pw" class="field" autocapitalize="off" data-enter="pron"><button class="btn" data-a="pron">Nasıl okunur?</button><div id="out"></div>`;
   const p=S.profile,empty=!S.chat.some(m=>!m.hide);
-  return subs('alex',SUB.alex)+`<div class="head"><h1>Coach Alex</h1><button class="link" data-a="newChat"${empty?' hidden':''}>Yeni sayfa</button></div>
+  return subs('alex',SUB.alex)+`<div class="head"><h1>Coach Alex</h1><span class="links">${aiReady()&&!empty?'<button class="link" data-a="spark">Konu değiştir</button>':''}<button class="link" data-a="newChat"${empty?' hidden':''}>Yeni sayfa</button></span></div>
   ${p?.currentTopic?`<p class="dim">Konu: ${esc(p.currentTopic)}, ${p.topicHits||0}/${GOAL} iyi cevap</p>`:''}
   ${needKey()}
-  <div id="log">${empty?`<p class="alex">Merhaba! İngilizce yaz, ben hatalarını kırmızı kalemle düzelteyim.</p>${p?'':`<p>Nereden başlayacağımızı bilmek için dört kısa soruyla seviyeni ölçebilirim.</p><button class="btn" data-a="test">Seviyemi ölç</button>`}<div class="ideas">${['Yesterday I ','My favourite film is ','Next weekend I am going to '].map(x=>`<button class="link hand" data-a="idea">${x}…</button>`).join('')}</div>`:chatHtml()}</div><div id="live" aria-live="polite"></div>
+  <div id="log">${empty?`<p class="alex">Selam! Aklına geleni İngilizce yaz, takıldığın yere Türkçesini koy. Gerisini birlikte hallederiz.</p>${p?'':`<p>Nereden başlayacağımızı bilmek için dört kısa soruyla seviyeni ölçebilirim.</p><button class="btn" data-a="test">Seviyemi ölç</button>`}<div class="ideas">${['Yesterday I ','My favourite film is ','Next weekend I am going to '].map(x=>`<button class="link hand" data-a="idea">${x}…</button>`).join('')}</div>`:chatHtml()}</div><div id="live" aria-live="polite"></div>
   <form id="ask" class="ask"><textarea id="say" rows="1" placeholder="İngilizce yaz" aria-label="Alex'e mesaj"></textarea><button type="button" class="link" data-a="mic">Konuş</button><button class="btn">Gönder</button></form>`;
 },
 kelimeler(){
   const s=route.s,top=subs('kelimeler',SUB.kelimeler);
   if(s==='tekrar')return top+reviewHtml();
   if(s==='quiz')return top+quizHtml();
-  if(s==='paketler')return top+`<h1>Kelime paketleri</h1><p>Beğendiğini ekle, her gün birkaçını tekrar edersin.</p><ul class="list">${packs().map((k,i)=>{const have=k.words.filter(w=>findWord(w[0])).length,all=have===k.words.length;return`<li><div><b>${esc(k.name)}</b><small>${k.level}, ${have}/${k.words.length} eklendi</small></div><button class="link" data-a="pack" data-v="${i}"${all?' disabled':''}>${all?'Eklendi':'Ekle'}</button></li>`;}).join('')}</ul>`;
+  if(s.startsWith('kesfet/'))return top+siftHtml(+s.split('/')[1]);
+  if(s==='ogrendim'){const n=S.words.filter(w=>w.stage===FLOWER).length;return top+`<div class="head"><h1>Öğrendim</h1><span class="dim">${n} kelime</span></div>${n?`<p>Bunlar çiçek açtı. Unutmayasın diye iki haftada bir yeniden sorarım.</p><div id="words">${wordList('',1)}</div>`:`<div class="lone">${drawing(4)}</div><p>Henüz çiçek açan kelimen yok. Bir kelimeyi dört ayrı tekrarda bilince çiçek açar ve buraya gelir.</p>`}`;}
+  if(s==='kesfet')return top+`<h1>Keşfet</h1><p>Kelimeler tek tek gelir. Bilmediklerin bahçene ekilir, bildiklerin bir daha karşına çıkmaz.</p><ul class="list">${packs().map((k,i)=>{const left=k.words.filter(w=>!findWord(w[0])&&!isKnown(w[0])).length;return`<li><a href="#kelimeler/kesfet/${i}"><b>${esc(k.name)}</b><small>${k.level}, ${left?left+' kelime kaldı':'bitti'}</small></a></li>`;}).join('')}</ul>`;
   if(s==='ekle')return top+`<div class="spread"><section><h1>Kelime ekle</h1><label for="nw">İngilizce</label><input id="nw" class="field" autocapitalize="off"><label for="nm">Türkçe anlamı</label><input id="nm" class="field"><label for="ne">Örnek cümle (isteğe bağlı)</label><input id="ne" class="field"><div class="row"><button class="btn" data-a="addOne">Ekle</button><button class="link" data-a="fill">Anlamını Alex bulsun</button></div></section>
   <section><h2>Birden çok kelime</h2><label for="many">Her satıra bir kelime: resilient - dirençli</label><textarea id="many" class="field" rows="4"></textarea><button class="btn" data-a="addMany">Hepsini ekle</button><h2>Dosyadan</h2><p>Excel ya da CSV: ilk sütun kelime, ikinci sütun anlam.</p><label class="btn ghost">Dosya seç<input type="file" id="file" accept=".csv,.xlsx,.xls"></label></section></div>`;
-  return top+`<div class="head"><h1>Kelimelerim</h1><span class="dim">${S.words.length} kelime</span></div>${S.words.length?`<input id="find" class="field" type="search" placeholder="Ara" aria-label="Kelime ara"><div id="words">${wordList('')}</div>`:`<p>Defterin henüz boş. Hazır bir paketle başla ya da kendi kelimeni yaz.</p><div class="row"><a class="btn" href="#kelimeler/paketler">Paketlere bak</a><a class="link" href="#kelimeler/ekle">Kelime yaz</a></div>`}`;
+  const live=S.words.filter(w=>w.stage<FLOWER).length,n=due().length;
+  return top+`<div class="head"><h1>Kelime bahçem</h1>${S.words.length>3?'<a class="link" href="#kelimeler/quiz">Quiz</a>':''}</div>${S.words.length?`<div class="garden">${STAGES.map((t,i)=>`<div>${drawing(i)}<b>${S.words.filter(w=>w.stage===i).length}</b><small>${t}</small></div>`).join('')}</div>${n?`<a class="btn" href="#kelimeler/tekrar">Bahçeni sula, ${n} kelime</a>`:'<p>Bugün sulanacak kelime kalmadı.</p>'}${live?`<input id="find" class="field" type="search" placeholder="Ara" aria-label="Kelime ara"><div id="words">${wordList('')}</div>`:''}`:`<div class="lone">${drawing(0)}</div><p>Bahçen boş. Okurken ya da Alex'le konuşurken bilmediğin kelimeye dokun, buraya kendisi ekilir.</p><div class="row"><a class="btn" href="#kelimeler/kesfet">İlk kelimelerini bul</a><a class="link" href="#oku">Metin oku</a></div>`}`;
 },
 oku(){
   const s=route.s,top=subs('oku',SUB.oku);
@@ -310,7 +392,12 @@ oku(){
   const done=S.reading.done||[];
   return top+`<h1>Okuma metinleri</h1><ul class="list">${PASSAGES.map((p,i)=>`<li><a href="#oku/${i}"><b>${esc(p.title)}</b><small>${p.level}, ${p.words} kelime</small></a>${done.includes(p.title)?'<span class="redpen">okudum</span>':''}</li>`).join('')}</ul><a class="btn" href="#oku/yeni">Yeni metin</a>`;
 }};
-const SUB={alex:[['','Konuş'],['ceviri','Çeviri'],['telaffuz','Telaffuz']],kelimeler:[['','Defterim'],['tekrar','Tekrar'],['quiz','Quiz'],['paketler','Paketler'],['ekle','Ekle']],oku:[['','Metinler'],['dinle','Dinle'],['dikte','Dikte'],['tekrarla','Sesli tekrar']]};
+const SUB={alex:[['','Konuş'],['ceviri','Çeviri'],['telaffuz','Telaffuz']],kelimeler:[['','Bahçem'],['tekrar','Tekrar'],['ogrendim','Öğrendim'],['kesfet','Keşfet'],['ekle','Ekle']],oku:[['','Metinler'],['dinle','Dinle'],['dikte','Dikte'],['tekrarla','Sesli tekrar']]};
+function tipsHtml(){
+  const t=S.reading.tips;if(t?.d!==today())return '<p class="dim">Alex sana birkaç ifade seçiyor…</p>';
+  const left=t.list.filter(x=>!findWord(x[0])&&!isKnown(x[0]));
+  return left.length?left.map(x=>`<div class="tip"><p class="hand"><mark>${esc(x[0])}</mark>: ${esc(x[1])}</p><p>${esc(x[2])}</p>${know(x)}</div>`).join(''):'<p>Bugünkü önerilerin bitti, yarın yenileri gelir.</p><a class="link" href="#kelimeler/kesfet">Daha fazla kelime bul</a>';
+}
 function pathHtml(){
   const p=S.profile;
   if(!p)return `<p>Dört kısa soruyla seviyeni ölçelim, konularını ona göre sıralayalım.</p><button class="btn ghost" data-a="test">Seviyemi ölç</button>`;
@@ -318,24 +405,41 @@ function pathHtml(){
   return `<ol class="path">${p.allTopics.map(t=>`<li class="${done.includes(t)?'ok':t===p.currentTopic?'now':''}"><span>${esc(t)}</span>${t===p.currentTopic?` <b>${p.topicHits||0}/${GOAL}</b>`:''}</li>`).join('')}</ol>
   ${p.currentTopic?`<p class="dim">${GOOD} ve üzeri puanlı ${GOAL} cevapla konu biter.</p><div class="row"><button class="link" data-a="skipTopic">Bu konuyu biliyorum</button><button class="link" data-a="test">Yeniden ölç</button></div>`:`<div class="row">${n?`<button class="btn" data-a="levelUp">${n} konularına geç</button>`:''}<button class="link" data-a="test">Yeniden ölç</button></div>`}`;
 }
-const packs=()=>[...Object.values(WORD_PACKS).map(k=>({name:k.label,level:k.level,words:k.words})),...WORD_SETS.map(k=>({name:k.name.replace(/^[ABC]\d /,''),level:k.level,words:k.words.map(w=>[w.w,w.tr,{def:w.m,ex:w.ex}])}))].sort((a,b)=>a.level.localeCompare(b.level));
-function wordList(q){
-  q=q.toLowerCase();const l=S.words.filter(w=>!q||w.word.toLowerCase().includes(q)||w.meaning.toLowerCase().includes(q)).slice().reverse();
+const packs=()=>[{name:"Günlük İngilizce, phrasal verb'ler",level:'A2-C1',words:PHRASALS.map(x=>[x[0],x[1],{ex:x[2]}])},
+  ...[...Object.values(WORD_PACKS).map(k=>({name:k.label,level:k.level,words:k.words})),...WORD_SETS.map(k=>({name:k.name.replace(/^[ABC]\d /,''),level:k.level,words:k.words.map(w=>[w.w,w.tr,{def:w.m,ex:w.ex}])}))].sort((a,b)=>a.level.localeCompare(b.level))];
+function siftHtml(i){
+  const k=packs()[i];if(!k)return '';
+  const left=k.words.filter(w=>!findWord(w[0])&&!isKnown(w[0])),w=left[0];
+  if(!w)return `<h1>${esc(k.name)}</h1><p class="redpen big">Bu paket bitti!</p><div class="row"><a class="btn" href="#kelimeler/tekrar">Ektiklerini çalış</a><a class="link" href="#kelimeler/kesfet">Başka paket</a></div>`;
+  return `<div class="head"><h1>Biliyor musun?</h1><span class="dim">${left.length} kaldı</span></div><p class="dim">${esc(k.name)}, bugün ${dayLog().k||0} kelime ektin</p><div class="card"><p class="hand huge">${esc(w[0])}</p><button class="link" data-a="hear" data-v="${esc(w[0])}">Dinle</button>${w[2]?.ex?`<p class="hand">${esc(w[2].ex)}</p>`:''}</div><div class="three two"><button data-a="sift" data-v="${i}" data-o="0" class="red">Bilmiyorum<small>bahçeme ek</small></button><button data-a="sift" data-v="${i}" data-o="1" class="ok">Biliyorum<small>geç</small></button></div>`;
+}
+function wordList(q,learned){
+  q=q.toLowerCase();const l=S.words.filter(w=>(w.stage===FLOWER)===!!learned&&(!q||w.word.toLowerCase().includes(q)||w.meaning.toLowerCase().includes(q))).slice().reverse();
   if(!l.length)return '<p>Bu aramaya uyan kelime yok.</p>';
-  return `<ul class="list words">${l.slice(0,200).map(w=>{const d=Math.ceil((w.due-Date.now())/DAY);return`<li><details><summary><b class="hand">${esc(w.word)}</b><span>${esc(w.meaning)}</span><small>${d<=0?'bugün':d+' gün sonra'}</small></summary>${w.def?`<p>${esc(w.def)}</p>`:''}${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}<div class="row"><button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button><button class="link red" data-a="drop" data-v="${w.id}">Sil</button></div></details></li>`;}).join('')}</ul>${l.length>200?`<p class="dim">İlk 200 kelime görünüyor, gerisi için ara.</p>`:''}`;
+  return `<ul class="list words">${l.slice(0,200).map(w=>{const d=Math.ceil((w.due-Date.now())/DAY);return`<li><details><summary>${drawing(w.stage)}<b class="hand">${esc(w.word)}</b><span>${esc(w.meaning)}</span><small>${d<=0?'bugün':d+' gün sonra'}</small></summary>${w.def?`<p>${esc(w.def)}</p>`:''}${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}<div class="row"><button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button><button class="link red" data-a="drop" data-v="${w.id}">Sil</button></div></details></li>`;}).join('')}</ul>${l.length>200?`<p class="dim">İlk 200 kelime görünüyor, gerisi için ara.</p>`:''}`;
 }
 let R=null,Q=null;
+// Çiçekler ara sıra gelir: bir tekrarda en çok 5 tane
+function startReview(list){const q=list||due();R={q:[...mix(q.filter(w=>w.stage<FLOWER)),...mix(q.filter(w=>w.stage===FLOWER)).slice(0,5)].slice(0,20),i:0,ok:0,open:false,a:null,twice:new Set()};R.n=R.q.length;}
+const typed=w=>w.stage>=2; // filizden sonra İngilizcesini kendisi yazar
+const gap=w=>{const e=w.ex||'',i=e.toLowerCase().indexOf(w.word.toLowerCase());return i<0?'':e.slice(0,i)+'_____'+e.slice(i+w.word.length);};
 function reviewHtml(){
-  if(!R){const q=mix(due()).slice(0,20);R={q,i:0,ok:0,open:false};}
-  if(!R.q.length)return `<h1>Tekrar</h1><p>${S.words.length?'Bugün tekrar edilecek kelime kalmadı.':'Tekrar için önce kelime ekle.'}</p><a class="btn" href="#kelimeler/paketler">Yeni kelime ekle</a>`;
-  if(R.i>=R.q.length)return `<h1>Tekrar bitti</h1><p class="redpen big">${R.ok}/${R.q.length} kelimeyi bildin</p><div class="row">${due().length?'<button class="btn" data-a="again">Sonraki grup</button>':'<a class="btn" href="#bugun">Derse dön</a>'}</div>`;
-  const w=R.q[R.i];
-  return `<div class="head"><h1>Tekrar</h1><span class="dim">${R.i+1}/${R.q.length}</span></div><div class="card"><p class="hand huge">${esc(w.word)}</p><button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button>${R.open?`<p class="mean">${esc(w.meaning)}</p>${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}`:''}</div>
-  ${R.open?`<div class="three"><button data-a="rate" data-v="1" class="red">Bilmedim<small>yarın</small></button><button data-a="rate" data-v="3">Zorlandım<small>${nextIn(w,3)}</small></button><button data-a="rate" data-v="5" class="ok">Bildim<small>${nextIn(w,5)}</small></button></div>`:'<button class="btn" data-a="flip">Anlamını göster</button>'}`;
+  if(!R)startReview();
+  if(!R.q.length)return `<h1>Tekrar</h1><p>${S.words.length?'Bugün sulanacak kelime kalmadı.':'Tekrar için önce birkaç kelime bulalım.'}</p><a class="btn" href="#kelimeler/kesfet">Yeni kelime bul</a>`;
+  if(R.i>=R.q.length)return `<h1>Tekrar bitti</h1><p class="redpen big">${R.ok}/${R.n} kelimeyi bildin</p><div class="garden">${STAGES.map((t,i)=>`<div>${drawing(i)}<b>${S.words.filter(w=>w.stage===i).length}</b><small>${t}</small></div>`).join('')}</div><div class="row">${due().length?'<button class="btn" data-a="again">Sonraki grup</button>':'<a class="btn" href="#bugun">Derse dön</a>'}</div>`;
+  const w=R.q[R.i],top=`<div class="head"><h1>Tekrar</h1><span class="dim">${R.i+1}/${R.q.length}</span></div>`,said=`<p class="hand huge">${esc(w.word)}</p><button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button>`;
+  const stage=`<p class="stage">${drawing(w.stage)}${STAGES[w.stage]}</p>`;
+  if(typed(w)){
+    if(R.a===null)return top+`<div class="card">${stage}<p class="mean">${esc(w.meaning)}</p>${gap(w)?`<p class="hand">${esc(gap(w))}</p>`:''}</div><label for="ra">İngilizcesini yaz</label><input id="ra" class="field hand" autocapitalize="off" autocomplete="off" spellcheck="false" data-enter="checkR"><div class="row"><button class="btn" data-a="checkR">Kontrol et</button><button class="link" data-a="dunno">Hatırlamıyorum</button></div>`;
+    const ok=same(R.a,w.word);
+    return top+`<div class="card">${stage}${said}<p class="mean">${esc(w.meaning)}</p>${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}</div><p class="redpen big">${ok?'Doğru!':R.a?'Sen şunu yazdın: '+esc(R.a):'Olsun, yine karşına çıkar.'}</p><div class="row"><button class="btn" data-a="rate" data-v="${ok?5:1}">Devam</button>${!ok&&R.a?'<button class="link" data-a="rate" data-v="3">Yazım hatasıydı</button>':''}</div>`;
+  }
+  return top+`<div class="card">${stage}${said}${R.open?`<p class="mean">${esc(w.meaning)}</p>${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}`:''}</div>
+  ${R.open?`<div class="three"><button data-a="rate" data-v="1" class="red">Bilmedim<small>birazdan yine</small></button><button data-a="rate" data-v="3">Zorlandım<small>yarın yine</small></button><button data-a="rate" data-v="5" class="ok">Bildim<small>${STAGES[Math.min(FLOWER,w.stage+1)]} olur</small></button></div>`:'<button class="btn" data-a="flip">Anlamını göster</button>'}`;
 }
-const nextIn=(w,q)=>{const c={...w};schedule(c,q);return c.interval===1?'yarın':c.interval+' gün sonra';};
+const same=(a,b)=>plain(a).join(' ')===plain(b).join(' ');
 function quizHtml(){
-  if(S.words.length<4)return `<h1>Quiz</h1><p>Quiz için defterinde en az 4 kelime olmalı.</p><a class="btn" href="#kelimeler/paketler">Paketlere bak</a>`;
+  if(S.words.length<4)return `<h1>Quiz</h1><p>Quiz için defterinde en az 4 kelime olmalı.</p><a class="btn" href="#kelimeler/kesfet">Paketlere bak</a>`;
   if(!Q){const w=S.words[Math.random()*S.words.length|0];Q={w,type:Q_TYPE,opts:mix([w,...mix(S.words.filter(x=>x!==w)).slice(0,3)]),a:null};}
   const ok=Q.a!==null&&Q.a.trim().toLowerCase()===Q.w.word.toLowerCase();
   return `<div class="head"><h1>Quiz</h1><button class="link" data-a="quizType">${Q_TYPE==='pick'?'Yazarak çöz':'Seçerek çöz'}</button></div><p>Bu kelimenin İngilizcesi ne?</p><p class="mean">${esc(Q.w.meaning)}</p>
@@ -350,8 +454,8 @@ const textId=()=>route.s==='metin'?'x'+(S.own?.title||''):'p'+route.s;
 let tool='',T=null;
 function readerHtml(t){
   const marks=(S.annot[textId()]||[]).filter(a=>a.type==='hl').map(a=>a.i);let k=0;
-  const body=t.text.split(/\n\s*\n/).map(par=>`<p>${(par.match(/[^.!?]+[.!?]+["”’']?\s*|[^.!?]+$/g)||[par]).map(x=>{const i=k++;return`<span class="sen${marks.includes(i)?' hl':''}" data-i="${i}">${x.split(/([A-Za-z][A-Za-z'’-]*)/).map((w,j)=>j%2?`<i>${w}</i>`:esc(w)).join('')}</span>`;}).join('')}</p>`).join('');
-  return `<div class="head"><h1>${esc(t.title)}</h1><span class="dim">${t.level||''}</span></div><p class="dim">Kelimeye dokun, anlamını gör.</p>
+  const body=t.text.split(/\n\s*\n/).map(par=>`<p>${(par.match(/[^.!?]+[.!?]+["”’']?\s*|[^.!?]+$/g)||[par]).map(x=>{const i=k++;return`<span class="sen${marks.includes(i)?' hl':''}" data-i="${i}">${x.split(/([A-Za-z][A-Za-z'’-]*)/).map((w,j)=>j%2?`<i${findWord(w)?' class="mine-w"':''}>${w}</i>`:esc(w)).join('')}</span>`;}).join('')}</p>`).join('');
+  return `<div class="head"><h1>${esc(t.title)}</h1><span class="dim">${t.level||''}</span></div><p class="dim">Bilmediğin kelimeye dokun, anlamı çıksın ve bahçene ekilsin.</p>
   <div class="tools"><button data-a="readAloud">Sesli oku</button><button data-a="tool" data-v="tr" aria-pressed="${tool==='tr'}">Cümle çevir</button><button data-a="tool" data-v="hl" aria-pressed="${tool==='hl'}">İşaretle</button><button data-a="tool" data-v="pen" aria-pressed="${tool==='pen'}">Kalem</button><button data-a="wipe">Temizle</button></div>
   <div class="text${tool?' t-'+tool:''}" id="text">${body}<canvas id="ink"></canvas></div><div class="row"><button class="btn" data-a="doneReading">Okudum</button><button class="link" data-a="ask3">Soru sor</button></div><div id="out"></div>`;
 }
@@ -375,16 +479,27 @@ function bubble(el,html){
   b.style.top=(r.bottom+b.offsetHeight+90>innerHeight&&r.top>b.offsetHeight+70?r.top-b.offsetHeight-8:r.bottom+8)+scrollY+'px';
   return b;
 }
+let caught=[]; // bu metinde ekilen kelimeler
 async function wordPop(el){
-  const w=el.textContent,have=findWord(w),hear=`<button class="link" data-a="hear" data-v="${esc(w)}">Dinle</button>`;
-  if(have)return bubble(el,`<b class="hand">${esc(w)}</b><p>${esc(have.meaning)}</p><div class="row">${hear}<span class="dim">Defterinde var</span></div>`);
-  if(!aiReady())return bubble(el,`<b class="hand">${esc(w)}</b><p>Anlamı için yapay zekâ anahtarı gerekli.</p><div class="row">${hear}<button class="link" data-a="settings">Anahtarı gir</button></div>`);
-  const b=bubble(el,`<b class="hand">${esc(w)}</b><p class="dim">Bakıyorum…</p>`);
-  try{
-    const d=await aiJson(`Word: "${w}"\nSentence: "${el.parentNode.textContent.trim()}"`,'Return ONLY a JSON object: {"tr":"short Turkish meaning in this sentence","def":"simple English definition, one sentence"}. No markdown.');
-    if(b.isConnected)bubble(el,`<b class="hand">${esc(w)}</b><p><b>${esc(d.tr)}</b></p><p>${esc(d.def)}</p><div class="row"><button class="link" data-a="keep" data-v="${esc(JSON.stringify([w,d.tr||d.def,'',d.def]))}">Deftere ekle</button>${hear}</div>`);
-  }catch(e){if(b.isConnected)bubble(el,`<b class="hand">${esc(w)}</b><p>${esc(e.message.includes('JSON')?'Anlamı bulunamadı, yeniden dokun':e.message)}</p><div class="row">${hear}</div>`);}
+  const t=el.textContent,hear=w=>`<button class="link" data-a="hear" data-v="${esc(w)}">Dinle</button>`;
+  const show=(w,tr,def,more)=>bubble(el,`<b class="hand">${esc(w)}</b><p><b>${esc(tr)}</b></p>${def?`<p>${esc(def)}</p>`:''}${more}`);
+  const again=w=>{w.due=Date.now();save();show(w.word,w.meaning,'',`<p class="grown">${drawing(w.stage)}Bahçende var, tekrar listene aldım.</p><div class="row">${hear(w.word)}${useIt(w.word)}</div>`);};
+  const have=findWord(t);if(have)return again(have);
+  let w=t,d=null,err='';
+  if(aiReady()){
+    const b=bubble(el,`<b class="hand">${esc(t)}</b><p class="dim">Bakıyorum…</p>`);
+    try{d=await aiJson(`Word: "${t}"\nSentence: "${el.parentNode.textContent.trim()}"`,'A Turkish learner tapped a word they do not know. If it is part of a phrasal verb or fixed expression in the sentence, explain the whole expression. Return ONLY JSON: {"w":"the word or expression in base form","tr":"short Turkish meaning in this sentence","def":"simple English definition, one sentence","ex":"short everyday example sentence"}. If the word is Turkish or a name, return {"w":""}. No markdown.');}
+    catch(e){err=e instanceof SyntaxError?'Anlamı bulunamadı, yeniden dokun':e.message;}
+    if(!b.isConnected)return;
+    if(d&&!d.w)return bubble(el,`<b class="hand">${esc(t)}</b><p>Bu bir isim ya da Türkçe kelime.</p>`);
+  }
+  if(!d?.tr){const f=lookup(t);if(f)d={w:f[0],tr:f[1]};}
+  if(!d?.tr)return bubble(el,`<b class="hand">${esc(t)}</b><p>${esc(err||'Bu kelimenin anlamı için yapay zekâ anahtarı gerekli.')}</p><div class="row">${hear(t)}${aiReady()?'':'<button class="link" data-a="settings">Anahtarı gir</button>'}</div>`);
+  w=d.w||t;const old=findWord(w);if(old)return again(old);
+  const n=plant(w,d.tr,{def:d.def||'',ex:d.ex||''});caught.push(n);if(el.closest('.sen'))el.classList.add('mine-w');
+  show(w,d.tr,d.def,`<p class="grown">${drawing(0)}Bahçene ekildi</p><div class="row">${hear(w)}${useIt(w)}<button class="link soft" data-a="unplant" data-v="${n.id}">Biliyordum, çıkar</button></div>`);
 }
+const useIt=w=>aiReady()?`<button class="link" data-a="useIt" data-v="${esc(w)}">Alex'le kullan</button>`:'';
 const quizBox=qs=>qs.map((q,i)=>`<fieldset class="q"><legend>${i+1}. ${esc(q.q)}</legend><div class="opts">${q.opts.map(o=>`<button data-a="pickQ" data-v="${i}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div><p class="redpen" hidden></p></fieldset>`).join('');
 
 // ─── Dinleme
@@ -395,7 +510,7 @@ function listenHtml(){
   if(!L){const src={kelime:LISTEN_WORDS.map(x=>({say:x.w,q:'Hangi anlama geliyor?',opts:x.opts,ans:x.m.split(',')[0].trim(),after:`${x.w}: ${x.m}`,w:[x.w,x.m]})),cumle:LISTEN_SENTENCES.map(x=>({say:x.s,q:x.q,opts:x.opts,ans:x.ans,after:`${x.s}\n${x.tr}`})),metin:LISTEN_EX.map(x=>({say:x.text,title:x.title,qs:x.qs,after:x.text}))}[LT];L={q:mix(src).slice(0,10).map(x=>({...x,opts:x.opts&&mix(x.opts)})),i:0,ok:0,a:null};}
   const x=L.q[L.i],top=`<div class="head"><h1>Dinle</h1><span class="dim">${x?`${L.i+1}/${L.q.length}`:''}</span></div><div class="row">${type}${speeds()}</div>`;
   if(!x)return top+`<p class="redpen big">${LT==='metin'?'Hepsini dinledin':`${L.ok}/${L.q.length} doğru`}</p><button class="btn" data-a="relisten">Yeniden başla</button>`;
-  return top+`<button class="btn play" data-a="play" data-v="${esc(x.say)}">Dinle</button>${x.qs?`<p><b>${esc(x.title)}</b></p>${quizBox(x.qs)}<details><summary>Metni göster</summary><p>${esc(x.say)}</p></details><button class="btn ghost" data-a="nextL">Sonraki</button>`:`<p>${esc(x.q)}</p><div class="opts">${x.opts.map(o=>`<button data-a="ansL" data-v="${esc(o)}"${L.a!==null?' disabled':''} class="${L.a!==null?(o===x.ans?'ok':o===L.a?'bad':''):''}">${esc(o)}</button>`).join('')}</div>${L.a!==null?`<p class="hand">${fmt(x.after)}</p><div class="row"><button class="btn" data-a="nextL">Sonraki</button>${x.w&&!findWord(x.w[0])?`<button class="link" data-a="keep" data-v="${esc(JSON.stringify(x.w))}">Deftere ekle</button>`:''}</div>`:''}`}`;
+  return top+`<button class="btn play" data-a="play" data-v="${esc(x.say)}">Dinle</button>${x.qs?`<p><b>${esc(x.title)}</b></p>${quizBox(x.qs)}<details><summary>Metni göster</summary><p>${esc(x.say)}</p></details><button class="btn ghost" data-a="nextL">Sonraki</button>`:`<p>${esc(x.q)}</p><div class="opts">${x.opts.map(o=>`<button data-a="ansL" data-v="${esc(o)}"${L.a!==null?' disabled':''} class="${L.a!==null?(o===x.ans?'ok':o===L.a?'bad':''):''}">${esc(o)}</button>`).join('')}</div>${L.a!==null?`<p class="hand tap">${LT==='cumle'?taps(x.say)+'<br>'+esc(x.after.split('\n')[1]||''):fmt(x.after)}</p>${L.sown?`<p class="grown">${drawing(0)}Bahçene ekildi</p>`:''}<div class="row"><button class="btn" data-a="nextL">Sonraki</button></div>`:''}`}`;
 }
 const plain=t=>t.toLowerCase().replace(/’/g,"'").replace(/[^\p{L}\d' ]/gu,' ').trim().split(/\s+/);
 function dictHtml(){
@@ -406,7 +521,7 @@ function dictHtml(){
     const a=plain(x.s),b=plain(D.a),t=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
     for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)t[i][j]=a[i]===b[j]?t[i+1][j+1]+1:Math.max(t[i+1][j],t[i][j+1]);
     const ok=new Set();for(let i=0,j=0;i<a.length&&j<b.length;)if(a[i]===b[j]){ok.add(i);i++;j++;}else if(t[i+1][j]>=t[i][j+1])i++;else j++;
-    res=`<p class="hand">${x.s.split(/\s+/).map((w,i)=>ok.has(i)?esc(w):`<u class="miss">${esc(w)}</u>`).join(' ')}</p><p>${esc(x.tr)}</p><p class="redpen big">${ok.size===a.length?'Tam doğru!':`${ok.size}/${a.length} kelime doğru`}</p><button class="btn" data-a="nextD">Sonraki cümle</button>`;
+    res=`<p class="hand tap">${x.s.split(/\s+/).map((w,i)=>ok.has(i)?esc(w):`<u class="miss"><i>${esc(w)}</i></u>`).join(' ')}</p><p class="dim">Kırmızı kelimelere dokunup anlamına bakabilirsin.</p><p>${esc(x.tr)}</p><p class="redpen big">${ok.size===a.length?'Tam doğru!':`${ok.size}/${a.length} kelime doğru`}</p><button class="btn" data-a="nextD">Sonraki cümle</button>`;
   }
   return `<div class="head"><h1>Dikte</h1><span class="dim">bugün ${dayLog().l}/5</span></div><p>Cümleyi dinle, duyduğunu yaz.</p><div class="row"><button class="btn play" data-a="play" data-v="${esc(x.s)}">Dinle</button>${speeds()}</div><textarea id="dt" class="field hand" rows="2" aria-label="Duyduğun cümle" autocapitalize="off" autocomplete="off" spellcheck="false"${D.a!==null?' disabled':''}>${esc(D.a||'')}</textarea>${D.a===null?'<button class="btn ghost" data-a="checkD">Kontrol et</button>':res}`;
 }
@@ -420,7 +535,15 @@ const A={
   settings:()=>openSettings(),account:()=>openSettings(),close:()=>$('dialog[open]')?.close(),
   hear:v=>speak(v),
   play(v,b){if(speaking){hush();b.textContent='Dinle';return;}b.textContent='Durdur';speak(v,{done:()=>{if(b.isConnected)b.textContent='Yeniden dinle';}});},
-  keep(v,b){const[w,m,ex,def]=JSON.parse(v);if(addWord(w,m,{ex:ex||'',def:def||''})){b.replaceWith(Object.assign(document.createElement('span'),{className:'dim',textContent:'Defterinde'}));}},
+keep(v,b){const[w,m,ex,def]=JSON.parse(v);if(addWord(w,m,{ex:ex||'',def:def||''}))settle(b,'Bahçende');},
+  known(v,b){setKnown(v);save();settle(b,'Biliyorsun');},
+  sift(v,b){const k=packs()[v],w=k.words.find(w=>!findWord(w[0])&&!isKnown(w[0]));if(b.dataset.o==='1'){setKnown(w[0]);save();}else{plant(...w);toast(`${w[0]}: ${w[1]}`);}R=null;render();},
+  unplant(v){const w=S.words.find(x=>x.id==v);if(!w)return;S.words=S.words.filter(x=>x!==w);caught=caught.filter(x=>x!==w);setKnown(w.word);const d=dayLog();if(d.k)d.k--;save();$('#pop')?.remove();$$('.mine-w').forEach(i=>{if(!findWord(i.textContent))i.classList.remove('mine-w');});},
+  useIt(v){if(busy)return;$('#pop')?.remove();const m=`("${v}" ifadesini yeni öğrendim. Bunu günlük bir cümlede kullan, sonra bana bunu kullanarak cevap vereceğim samimi bir soru sor. Düzeltme ve puan yazma.)`;greeted=true;if(route.p==='alex'&&!route.s)send(m,1);else{location.hash='#alex';setTimeout(()=>send(m,1),60);}},
+  spark(){send(SWITCH,1);},
+  harvest(){startReview(caught.filter(w=>S.words.includes(w)));caught=[];keepR=true;go('kelimeler','tekrar');},
+  checkR(){const v=$('#ra').value;if(!v.trim())return;R.a=v;speak(R.q[R.i].word);render();},
+  dunno(){R.a='';speak(R.q[R.i].word);render();},
   idea(v,b){const t=$('#say');t.value=b.textContent.replace('…','');t.focus();},
   mic:(v,b)=>listen($('#say'),b),
   newChat(){if(confirm('Bu sohbet silinip boş sayfa açılsın mı?')){S.chat=[];S.testing=false;save();render();}},
@@ -429,32 +552,40 @@ const A={
   levelUp(){const n=nextLevel();Object.assign(S.profile,{level:n,allTopics:CURRICULUM[n],completedTopics:[],currentTopic:CURRICULUM[n][0],topicHits:0});save();render();},
   async translate(v,b){const t=$('#tr').value.trim();if(!t)return;await working(b,async()=>{const r=(await ai([{role:'user',content:t}],'Translate the Turkish text to natural English. Return ONLY the translation.')).trim();$('#out').innerHTML=`<p class="hand big">${fmt(r)}</p><div class="row"><button class="link" data-a="hear" data-v="${esc(r)}">Dinle</button><button class="link" data-a="toAlex" data-v="${esc(r)}">Alex'e götür</button></div>`;});},
   toAlex(v){go('alex');setTimeout(()=>{$('#say').value=v;grow($('#say'));$('#say').focus();},60);},
-  async pron(v,b){const w=$('#pw').value.trim();if(!w)return;await working(b||$('[data-a=pron]'),async()=>{const d=await aiJson(`Word: "${w}"`,'Return ONLY JSON: {"ipa":"/.../","tr":"Turkish meaning","def":"simple English definition","tip":"one short Turkish tip on pronouncing it"}. No markdown.');$('#out').innerHTML=`<p class="hand huge">${esc(w)}</p><p class="mean">${esc(d.ipa)}</p><p><b>${esc(d.tr)}</b></p><p>${esc(d.tip)}</p><div class="row"><button class="link" data-a="hear" data-v="${esc(w)}">Dinle</button><button class="link" data-a="keep" data-v="${esc(JSON.stringify([w,d.tr||d.def,'',d.def]))}">Deftere ekle</button></div>`;speak(w);});},
-  pack(v){const k=packs()[v];let n=0;for(const[w,m,more]of k.words)if(!findWord(w)){S.words.push(newWord(w,m,more));n++;}R=null;save();render();toast(`${n} kelime deftere eklendi`);},
+  async pron(v,b){const w=$('#pw').value.trim();if(!w)return;await working(b||$('[data-a=pron]'),async()=>{const d=await aiJson(`Word: "${w}"`,'Return ONLY JSON: {"ipa":"/.../","tr":"Turkish meaning","def":"simple English definition","tip":"one short Turkish tip on pronouncing it"}. No markdown.');$('#out').innerHTML=`<p class="hand huge">${esc(w)}</p><p class="mean">${esc(d.ipa)}</p><p><b>${esc(d.tr)}</b></p><p>${esc(d.tip)}</p><div class="row"><button class="link" data-a="hear" data-v="${esc(w)}">Dinle</button><button class="link" data-a="keep" data-v="${esc(JSON.stringify([w,d.tr||d.def,'',d.def]))}">Bahçeme ek</button></div>`;speak(w);});},
   addOne(){if(addWord($('#nw').value,$('#nm').value,{ex:$('#ne').value.trim()})){['#nw','#nm','#ne'].forEach(i=>$(i).value='');$('#nw').focus();R=null;}},
   async fill(v,b){const w=$('#nw').value.trim();if(!w)return toast('Önce kelimeyi yaz');await working(b,async()=>{const d=await aiJson(`Word: "${w}"`,'Return ONLY JSON: {"tr":"Turkish meaning","ex":"short English example sentence"}. No markdown.');$('#nm').value=d.tr||'';$('#ne').value=d.ex||'';});},
   addMany(){importRows($('#many').value.split('\n').map(l=>l.split(/\s+[-–—]\s+|\t|;/)));$('#many').value='';},
-  drop(v){const w=S.words.find(x=>x.id==v);if(w&&confirm(`${w.word} silinsin mi?`)){S.words=S.words.filter(x=>x!==w);R=null;save();$('#words').innerHTML=wordList($('#find').value);}},
+  drop(v){const w=S.words.find(x=>x.id==v);if(w&&confirm(`${w.word} silinsin mi?`)){S.words=S.words.filter(x=>x!==w);R=null;save();render();}},
   flip(){R.open=true;speak(R.q[R.i].word);render();},
-  rate(v){schedule(R.q[R.i],+v);if(v>=3)R.ok++;R.i++;R.open=false;bump('w');render();},
+  rate(v){
+    const w=R.q[R.i],second=R.twice.has(w),was=w.stage;
+    if(!second){schedule(w,+v);if(v>=3)R.ok++;}
+    if(v<3&&!second){R.twice.add(w);R.q.push(w);} // bilinmeyen kelime aynı tekrarda bir kez daha gelir
+    R.i++;R.open=false;R.a=null;bump('w');render();$('#ra')?.focus();
+    if(w.stage===FLOWER&&was<FLOWER)toast(`${w.word} çiçek açtı! Artık öğrendiklerinde.`);
+  },
   again(){R=null;render();},
   quizType(){Q_TYPE=Q_TYPE==='pick'?'type':'pick';Q=null;render();},
   answer(v){Q.a=v;render();},answerText(){const v=$('#qa').value;if(v.trim())A.answer(v);},nextQ(){Q=null;render();$('#qa')?.focus();},
   readAloud(v,b){if(speaking){hush();b.textContent='Sesli oku';return;}b.textContent='Durdur';speak(textOf(route.s).text,{done:()=>{if(b.isConnected)b.textContent='Sesli oku';}});},
   tool(v){tool=tool===v?'':v;$('#text').className='text'+(tool?' t-'+tool:'');$$('[data-a=tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tool));if(tool)toast({tr:'Çevirmek istediğin cümleye dokun',hl:'İşaretlemek istediğin cümleye dokun',pen:'Metnin üstüne çiz; kaydırmak için kalemi kapat'}[tool]);},
   wipe(){const id=textId();if(!S.annot[id]?.length)return;if(confirm('Bu metindeki işaretler ve çizimler silinsin mi?')){delete S.annot[id];save();render();}},
-  doneReading(){const t=textOf(route.s);S.reading.count++;S.reading.done=[...new Set([...(S.reading.done||[]),t.title])];bump('r');hush();go('oku');toast('Okudun olarak işaretlendi');},
+  doneReading(){const t=textOf(route.s);S.reading.count++;S.reading.done=[...new Set([...(S.reading.done||[]),t.title])];bump('r');hush();const n=caught.filter(w=>S.words.includes(w));if(!n.length){go('oku');toast('Okudun olarak işaretlendi');return;}$('#out').innerHTML=`<h2>${n.length} kelime yakaladın</h2><p class="hand">${n.map(w=>esc(w.word)).join(', ')}</p><p>Hemen şimdi bir kez çalışırsan akılda daha kolay kalır.</p><div class="row"><button class="btn" data-a="harvest">Şimdi çalış</button><a class="link" href="#oku">Sonra</a></div>`;$('#out').scrollIntoView({block:'center'});},
   async ask3(v,b){if(!aiReady())return openSettings();await working(b,async()=>{T=await aiJson('Passage:\n'+textOf(route.s).text,'Create 3 multiple-choice comprehension questions. Return ONLY a JSON array: [{"q":"question","opts":["A","B","C"],"ans":"exact text of the correct option","exp":"short explanation in Turkish"}]. No markdown.');$('#out').innerHTML='<h2>Sorular</h2>'+quizBox(T);});},
   pickQ(v,b){const q=(route.s==='dinle'?L.q[L.i].qs:T)[v],f=b.closest('fieldset');f.querySelectorAll('button').forEach(x=>{x.disabled=true;if(x.dataset.o===q.ans)x.classList.add('ok');});const ok=b.dataset.o===q.ans;if(!ok)b.classList.add('bad');const p=f.querySelector('.redpen');p.hidden=false;p.textContent=(ok?'Doğru! ':'')+(q.exp||(ok?'':'Doğrusu: '+q.ans));},
   async generate(v,b){const lv=$('#gl').value,topic=$('#gt').value.trim()||'günlük hayat';if(!aiReady())return openSettings();await working(b,async()=>{const r=(await ai([{role:'user',content:`Konu: ${topic}\nTür: ${$('#gs').value}\nSeviye: ${lv}\nYaklaşık ${$('#gw').value} kelime. İlk satıra yalnızca kısa bir başlık, sonra metni yaz; paragrafların arasında boş satır bırak. Yalnızca İngilizce yaz, Markdown kullanma.`}],'Sen seviyeye uygun İngilizce okuma metinleri yazan bir öğretmensin.')).trim().split('\n');S.own={title:r[0].replace(/^[#*\s]+|\*+$/g,''),level:lv,text:r.slice(1).join('\n').trim()};write('ea_own',S.own);go('oku','metin');});},
   ownText(){const t=$('#own').value.trim();if(!t)return toast('Önce metni yapıştır');S.own={title:'Kendi metnim',level:'',text:t};write('ea_own',S.own);go('oku','metin');},
-  ansL(v){const x=L.q[L.i];L.a=v;if(v===x.ans)L.ok++;heard();render();},
+  ansL(v){const x=L.q[L.i];L.a=v;L.sown=false;if(v===x.ans)L.ok++;else if(x.w&&!findWord(x.w[0])){plant(...x.w);L.sown=true;}heard();render();},
   nextL(){if(LT==='metin')heard();L.i++;L.a=null;hush();render();},relisten(){L=null;render();},
   checkD(){const v=$('#dt').value;if(!v.trim())return toast('Önce duyduğunu yaz');D.a=v;heard();render();},nextD(){D.i++;D.a=null;hush();render();},
   sayIt(v,b){const x=H.q[H.i%H.q.length],box={value:'',style:{}};if(rec)return rec.stop();listen(box,b);if(rec){const end=rec.onend;rec.onend=()=>{end();b.textContent='Söyle, kontrol edelim';if(!box.value||!$('#heard'))return;const a=plain(x.s),h=plain(box.value),miss=a.filter(w=>!h.includes(w));$('#heard').textContent=miss.length?`Duyduğum: ${box.value}. Şunları yeniden dene: ${miss.join(', ')}`:'Her kelimeyi anladım!';};}},
   nextH(){heard();H.i++;hush();render();},
   async signOut(){if(!confirm('Bütün uygulamalardan çıkış yapılsın mı?'))return;await sb.auth.signOut();A.close();toast('Çıkış yapıldı');}
 };
+let keepR=false;
+// Biliyorum / bilmiyordum seçilince düğmelerin yerine sonucu yazar
+function settle(b,t){const r=b.closest('.know');if(r)r.innerHTML=`<span class="dim">${t}</span>`;else b.replaceWith(Object.assign(document.createElement('span'),{className:'dim',textContent:t}));}
 function heard(){S.reading.listens=(S.reading.listens||0)+1;bump('l');}
 async function working(b,fn){const t=b.textContent;b.disabled=true;b.textContent='Alex bakıyor…';try{await fn();}catch(e){toast(e instanceof SyntaxError?'Cevap okunamadı, yeniden dene':e.message);}finally{b.disabled=false;b.textContent=t;}}
 function importRows(rows){
@@ -509,8 +640,8 @@ function cloud(){
   if(localStorage.getItem('ea_proj')!==SUPABASE_URL){localStorage.removeItem('ea_uid');localStorage.removeItem('ea_sync');localStorage.setItem('ea_proj',SUPABASE_URL);}
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   sb.auth.onAuthStateChange((e,s)=>{
-    const was=user?.id;user=s?.user||null;if(user?.id!==was)ready=false;who();
-    if(user&&!ready)setTimeout(pull,0); // bu fonksiyonun içinden Supabase çağırmak kilitleyebilir
+    authed=true;const was=user?.id;user=s?.user||null;if(user?.id!==was)ready=false;who();
+    setTimeout(user&&!ready?pull:wake,0); // bu fonksiyonun içinden Supabase çağırmak kilitleyebilir
   });
 }
 function who(ok){const b=$('#who');b.textContent=user?'Ayarlar':'Giriş yap';b.dataset.warn=user&&ok===false?'1':'';b.title=user?(ok===false?'Kaydedilemedi, yeniden denenecek':user.email):'';}
@@ -542,7 +673,7 @@ async function pull(){
         if((d.alex?.xp||0)>=S.alex.xp)S.alex={...S.alex,...d.alex};
         const l=S.reading,c=d.reading||{};S.reading={...l,...c};
         ['count','wordsSaved','listens'].forEach(k=>{S.reading[k]=Math.max(l[k]||0,c[k]||0);});
-        S.reading.done=[...new Set([...(c.done||[]),...(l.done||[])])];
+        S.reading.done=[...new Set([...(c.done||[]),...(l.done||[])])];S.reading.known=[...new Set([...(c.known||[]),...(l.known||[])])];
         if(l.day&&(!c.day||l.day.d>c.day.d)){S.reading.day=l.day;S.reading.streak=l.streak;}
         S.profile=S.profile||d.learner_profile||null;
         S.keys={...d.keys,...Object.fromEntries(Object.entries(S.keys).filter(x=>x[1]))};
@@ -554,7 +685,7 @@ async function pull(){
       }
       if(x.theme!==undefined&&!(dirty&&theme()))setTheme(x.theme);
     }
-    const moved=joinLists();
+    const moved=upgrade();
     localStorage.setItem('ea_uid',id);if(d)localStorage.setItem('ea_sync',d.updated_at);
     store();ready=true;R=Q=null;
     if(!d||dirty||moved){localStorage.setItem('ea_dirty','1');await push();}else{localStorage.removeItem('ea_dirty');who(true);}
@@ -573,12 +704,12 @@ function render(){
   $('#pop')?.remove();
   $('#page').innerHTML=V[route.p]();$('#page').dataset.p=route.p;
   $$('nav a').forEach(a=>{const on=a.hash==='#'+route.p;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');});
-  setupInk();
+  setupInk();setTimeout(wake,0);
 }
 function onRoute(){
   const[p,...s]=location.hash.slice(1).split('/');hush();rec?.stop();
   const same=route.p===p;route={p:V[p]?p:'bugun',s:s.join('/')};
-  if(!same||route.s!=='tekrar')R=null;
+  if(!keepR)R=null;keepR=false;if(route.p!=='oku'||!/^(\d+|metin)$/.test(route.s))caught=[];
   tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?toEnd():scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
@@ -587,6 +718,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
   if(!e.target.closest('#pop'))$('#pop')?.remove();
   if(b){e.preventDefault();A[b.dataset.a](b.dataset.v,b);return;}
+  if(e.target.tagName==='I'&&e.target.closest('.tap'))return void wordPop(e.target);
   const s=e.target.closest('.sen');if(!s)return;
   if(tool==='hl'){const i=+s.dataset.i,l=S.annot[textId()]??=[],at=l.findIndex(a=>a.type==='hl'&&a.i===i);at<0?l.push({type:'hl',i}):l.splice(at,1);s.classList.toggle('hl');save();}
   else if(tool==='tr'){const t=s.textContent.trim();if(!aiReady())return openSettings();const p=bubble(s,'<p class="dim">Çeviriyorum…</p>');ai([{role:'user',content:t}],'Translate the English sentence to natural Turkish. Return ONLY the translation.').then(r=>{if(p.isConnected)bubble(s,`<p>${esc(r.trim())}</p>`);}).catch(x=>{if(p.isConnected)bubble(s,`<p>${esc(x.message)}</p>`);});}
@@ -620,5 +752,5 @@ document.addEventListener('change',e=>{
   if(e.target.id==='file'&&e.target.files[0]){importFile(e.target.files[0]).catch(x=>toast(x.message));e.target.value='';}
 });
 
-load();S.own=read('ea_own',null);if(joinLists())save();
+load();S.own=read('ea_own',null);if(upgrade())save();
 setTheme(theme());cloud();who();onRoute();
