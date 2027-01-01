@@ -988,6 +988,21 @@ function onRoute(){
   tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?toEnd():scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
+// Parmağı yana kaydırınca yandaki sayfa açılır. Ekranın kenarından başlayan hareket Safari'nin geri dönmesine kalır;
+// video açıkken, kalemle çizerken, kutuda yazı varken ve yana kayan yerlerde sayfa değişmez.
+const PAGES=['bugun','alex','kelimeler','oku','video'];let swipe=null;
+document.addEventListener('touchstart',e=>{
+  const t=e.touches[0];swipe=null;
+  if(e.touches.length>1||t.clientX<32||t.clientX>innerWidth-32||innerWidth>=900||document.querySelector('dialog[open]')||rec||route.p==='video'&&route.s||tool==='pen'||e.target.closest('input,textarea,select,.subs,nav,.film')||$('#say')?.value.trim())return;
+  swipe={x:t.clientX,y:t.clientY,at:Date.now()};
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  const s=swipe;swipe=null;if(!s||Date.now()-s.at>700||String(getSelection()))return;
+  const t=e.changedTouches[0],dx=t.clientX-s.x,dy=t.clientY-s.y;if(Math.abs(dx)<70||Math.abs(dx)<2.5*Math.abs(dy))return;
+  const to=PAGES[PAGES.indexOf(route.p)+(dx<0?1:-1)];if(!to)return;
+  go(to);const p=$('#page');p.classList.remove('fromR','fromL');void p.offsetWidth;p.classList.add(dx<0?'fromR':'fromL');
+},{passive:true});
+$('#page').addEventListener('animationend',e=>{if(e.target.id==='page')e.target.classList.remove('fromR','fromL');});
 document.addEventListener('mousedown',e=>{if(e.target.closest('.ask button'))e.preventDefault();}); // düğmeye basınca klavye kapanıp kutu kaymasın
 addEventListener('resize',()=>{if($('#ink'))setupInk();});
 document.addEventListener('click',e=>{
