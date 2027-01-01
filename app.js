@@ -511,10 +511,10 @@ const now=()=>{try{return Math.floor(player.getCurrentTime())||0;}catch{return 0
 const clock=t=>`${t>=3600?(t/3600|0)+':'+String((t%3600)/60|0).padStart(2,'0'):t/60|0}:${String(t%60|0).padStart(2,'0')}`;
 const secs=t=>String(t||'').split(':').reduce((a,x)=>a*60+(+x||0),0);
 const vidId=u=>u.trim().match(/(?:[?&]v=|youtu\.be\/|\/(?:shorts|live|embed)\/)([\w-]{11})/)?.[1]||u.trim().match(/^[\w-]{11}$/)?.[0];
-const WATCH={A2:[['Yavaş İngilizce günlük vlog','slow english vlog for beginners'],['Kısa ve kolay hikâyeler','easy english short stories'],['Sokak röportajı, kolay','easy english street interview']],
-  B1:[['Günlük hayat vlogları','day in my life vlog english'],['Sokak röportajları','easy english street interviews'],['Dizilerden phrasal verb','phrasal verbs from tv series']],
-  B2:[['Arkadaş sohbeti podcastleri','casual english conversation podcast'],['Stand-up, temiz mizah','clean stand up comedy english'],['Kısa belgeseller','short documentary english']],
-  C1:[['Talk show sohbetleri','talk show interview funny story'],['Hızlı ve doğal konuşma','native english fast conversation'],['Tartışma programları','english debate discussion']]};
+const WATCH={A2:[['Kolay İngilizceyle doğa','easy english nature story a2'],['Kolay İngilizceyle bilim','simple english science for beginners']],
+  B1:[['Beyin ve beden','ted-ed brain'],['Hayvanlar ve doğa','bbc earth animals'],['Kısa bilim hikâyeleri','short science stories explained']],
+  B2:[['Bilim ve insan','kurzgesagt'],['Merak uyandıran deneyler','veritasium'],['İlham veren konuşmalar','ted talk psychology']],
+  C1:[['Bilimde son gelişmeler','quanta magazine'],['Sinirbilim belgeselleri','neuroscience documentary'],['Uzun söyleşiler','science interview podcast']]};
 // Sıradaki öneriler: önce kendi seviyesi, sonra yakın seviyeler; izlenen, geçilen ve açılmayanlar çıkmaz
 function videoTips(){
   const order=Object.keys(WATCH),at=order.indexOf(WATCH[S.profile?.level]?S.profile.level:'B1'),gone=new Set([...(S.reading.vskip||[]),...S.videos.map(v=>v.id)]);
@@ -660,7 +660,7 @@ function shadowHtml(){
 // ─── Tıklamalar
 const thisVideo=()=>S.videos.find(x=>x.id===route.s);
 const A={
-  watchTip(id){const x=VIDEOS.find(v=>v[0]===id);if(!S.videos.some(v=>v.id===id)){const v={id,title:x[1],pos:0};S.videos=[v,...S.videos].slice(0,40);if(!x[2])videoTitle(v);save();}go('video',id);},
+  watchTip(id){const x=VIDEOS.find(v=>v[0]===id);if(!S.videos.some(v=>v.id===id)){const v={id,title:x[1],pos:0};S.videos=[v,...S.videos].slice(0,40);save();}go('video',id);},
   skipTip(id){S.reading.vskip=[...new Set([...(S.reading.vskip||[]),id])];save();render();},
   nextTip(){const id=thisVideo()?.id;stopPlayer();S.videos=S.videos.filter(v=>v.id!==id);A.skipTip(id);const t=videoTips()[0];t?A.watchTip(t[0]):go('video');},
   openVideo(){
