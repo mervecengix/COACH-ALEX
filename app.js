@@ -618,6 +618,8 @@ function videosHtml(){
   <section>${S.videos.length?`<h2>Videolarım</h2><ul class="list vids">${S.videos.map(v=>{const n=S.words.filter(w=>w.vid===v.id).length;return`<li><a href="#video/${v.id}">${thumb(v.id)}<span><b>${esc(v.title||'YouTube videosu')}</b><small>${[v.done?'izledin':v.pos?clock(v.pos)+' kaldığın yer':'yeni',n?n+' kelime':''].filter(Boolean).join(', ')}</small></span></a><button class="link soft" data-a="dropVideo" data-v="${v.id}">Kaldır</button></li>`;}).join('')}</ul>`:''}
   ${more.length?`<h2>Sıradaki öneriler</h2><ul class="list vids">${more.slice(0,5).map(v=>`<li><button data-a="watchTip" data-v="${v[0]}">${thumb(v[0])}<span><b>${esc(v[1])}</b><small>${[v[2],v[3]].filter(Boolean).join(', ')}</small></span></button></li>`).join('')}</ul>`:''}</section></div>`;
 }
+// Telefonda video, düğme ve soru aynı ekrana sığsın diye sayfayı videonun sekmelere yapıştığı yere getirir
+function toFilm(){const f=$('.film');scrollTo({top:f&&innerWidth<=600?Math.max(0,f.parentNode.parentNode.querySelector('.head').getBoundingClientRect().bottom+scrollY-54):0,behavior:'smooth'});}
 function watchHtml(v){
   return `<div class="head"><a class="link" href="#video">Videolarım</a><a class="link soft" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">YouTube'da aç</a></div>
   <div class="watch"><div class="film"><div class="screen"><div id="player"></div></div><button id="pp" class="btn" data-a="playPause" disabled>Başlat</button></div><div><p id="vErr" class="redpen" role="alert"></p><div id="vq" aria-live="polite">${askHtml(v)}</div></div></div>
@@ -636,7 +638,7 @@ function phrasesHtml(v){
 let asking=-1,prep='',prepErr='',prepLate=0,prepTimer; // prepLate: yoğunluk yüzünden kaçıncı kez bekleniyor
 function askHtml(v){
   const q=v.qs?.[asking];
-  if(q)return `<div class="ask-v"><p class="dim">Alex soruyor, ${asking+1}/${v.qs.length}</p><p class="mean">${esc(q.q)}</p><div class="opts">${q.opts.map(o=>`<button data-a="ansV" data-v="${esc(o)}"${q.a!==undefined?' disabled':''} class="${q.a!==undefined?(o===q.ans?'ok':o===q.a?'bad':''):''}">${esc(o)}</button>`).join('')}</div>${q.a!==undefined?`<p class="redpen">${q.a===q.ans?'Doğru! ':''}${esc(q.exp||'')}</p><div class="row"><button class="btn" data-a="goOn">Videoya devam</button>${q.a!==q.ans&&q.t?`<button class="link" data-a="again20" data-v="${Math.max(0,q.t-15)}">Orayı yeniden izle</button>`:''}</div>`:''}</div>`;
+  if(q)return `<div class="ask-v"><p class="dim">Alex soruyor, ${asking+1}/${v.qs.length}</p><p class="mean">${esc(q.q)}</p><div class="opts">${q.opts.filter(o=>q.a===undefined||o===q.ans||o===q.a).map(o=>`<button data-a="ansV" data-v="${esc(o)}"${q.a!==undefined?' disabled':''} class="${q.a!==undefined?(o===q.ans?'ok':o===q.a?'bad':''):''}">${esc(o)}</button>`).join('')}</div>${q.a!==undefined?`<p class="redpen">${q.a===q.ans?'Doğru! ':''}${esc(q.exp||'')}</p><div class="row"><button class="btn" data-a="goOn">Videoya devam</button>${q.a!==q.ans&&q.t?`<button class="link" data-a="again20" data-v="${Math.max(0,q.t-15)}">Orayı yeniden izle</button>`:''}</div>`:''}</div>`;
   if(prep===v.id&&!prepLate)return '<p class="alex dim">Alex videoya bakıp sorularını hazırlıyor, sen izlemeye başla…</p>';
   if(!canRead(v))return `<p>Alex'in sana soru sorabilmesi için videoda ne dendiğini bilmesi gerekiyor. ${aiReady()?'Aşağıya videonun dökümünü yapıştır':'Ayarlardan yapay zekâ anahtarını gir, sonra aşağıya videonun dökümünü yapıştır'}. Gemini anahtarı videoyu kendisi izleyebildiği için döküm istemez.</p>${aiReady()?'':'<button class="link" data-a="settings">Anahtarı gir</button>'}`;
   if(prepLate)return `<p>${aiOf(aiKey())?.name} şu an çok yoğun, sorularım biraz gecikiyor. Sen izlemeye devam et, kendim yeniden deniyorum ve hazır olunca soracağım. Bir şey kopyalaman gerekmiyor.</p><button class="link" data-a="talkVideo">Beklemeden Alex'le konuş</button>`;
@@ -645,11 +647,13 @@ function askHtml(v){
   const left=v.qs.filter(x=>x.a===undefined).length,right=v.qs.filter(x=>x.a===x.ans).length;
   return left?`<div class="row"><p>${left} soru hazır. Video ilerledikçe durdurup soracağım.</p><button class="link" data-a="askNow">Şimdi sor</button></div>`:`<div class="row"><p class="redpen">${right}/${v.qs.length} doğru!</p><button class="link" data-a="prepare">Yeni sorular sor</button></div>`;
 }
-const drawAsk=()=>{const v=thisVideo();if(v&&$('#vq'))$('#vq').innerHTML=askHtml(v);};
+const answered=()=>asking>=0&&thisVideo()?.qs?.[asking]?.a!==undefined;
+function ppText(){if($('#pp'))$('#pp').textContent=running?'Durdur':answered()?'Videoya devam':'Başlat';}
+const drawAsk=()=>{ppText();const v=thisVideo();if(v&&$('#vq'))$('#vq').innerHTML=askHtml(v);};
 function ask(v,i){
   asking=i;try{player?.pauseVideo?.();}catch{}
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
-  drawAsk();scrollTo({top:0,behavior:'smooth'});
+  drawAsk();toFilm();
 }
 async function prepare(v){
   if(prep||!canRead(v))return;
@@ -706,7 +710,7 @@ async function startPlayer(){
   try{await loadYT();}catch(e){if($('#vErr'))$('#vErr').textContent=e.message;return;}
   if(route.s!==v.id||!$('#player')||player)return;
   player=new YT.Player('player',{videoId:v.id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,hl:'tr',cc_lang_pref:'en',start:from,origin:location.origin},
-    events:{onReady:()=>{if($('#pp'))$('#pp').disabled=false;},onStateChange:e=>{running=e.data===1||e.data===3;if($('#pp'))$('#pp').textContent=running?'Durdur':'Başlat';},onError:e=>{if(!$('#vErr'))return;$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';if([100,101,150].includes(e.data))$('#vErr').insertAdjacentHTML('beforeend','<br><button class="btn" data-a="nextTip">Başka video aç</button>');}}});
+    events:{onReady:()=>{if($('#pp'))$('#pp').disabled=false;},onStateChange:e=>{running=e.data===1||e.data===3;ppText();},onError:e=>{if(!$('#vErr'))return;$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';if([100,101,150].includes(e.data))$('#vErr').insertAdjacentHTML('beforeend','<br><button class="btn" data-a="nextTip">Başka video aç</button>');}}});
   let n=0,last=-1;
   ticker=setInterval(()=>{
     const t=now();if(!t)return;
@@ -785,7 +789,7 @@ const A={
   playPause(){
     if(!player?.playVideo)return;
     if(running)return player.pauseVideo();
-    if(asking>=0&&thisVideo()?.qs?.[asking]?.a!==undefined){asking=-1;drawAsk();}
+    if(answered()){asking=-1;drawAsk();}
     const p=player;p.playVideo();setTimeout(()=>{if(player===p&&!running)toast('İlk seferinde videonun üstündeki oynat işaretine dokun, sonra bu düğme çalışır');},2500);
   },
   goOn(){asking=-1;drawAsk();try{player?.playVideo?.();}catch{}},
