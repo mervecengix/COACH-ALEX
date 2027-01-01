@@ -434,6 +434,7 @@ a{color:var(--gold);text-decoration:none}
 <body>
 
 <nav id="nav">
+  <a class="icbtn" href="https://mervecengix.github.io/merve/" title="Uygulamalarım" aria-label="Uygulamalarım" style="margin:0 8px 0 0;flex-shrink:0;color:var(--text)">←</a>
   <div class="logo">English <em>Academy</em></div>
   <div class="ntabs">
     <button class="nbtn act" data-s="hub" onclick="go('hub')">🏠 Home</button>
@@ -454,12 +455,15 @@ a{color:var(--gold);text-decoration:none}
     <button class="icbtn" onclick="openSettings()">⚙️</button>
     <div id="user-area" style="display:flex;align-items:center;gap:6px;position:relative">
       <button id="login-btn" onclick="toggleLoginPop()" style="display:flex;align-items:center;gap:5px;padding:6px 11px;background:var(--sur2);border:1px solid var(--bor);border-radius:var(--r2);font-size:12.5px;color:var(--text);cursor:pointer;transition:all .18s;white-space:nowrap">
-        ✉️ Giriş Yap
+        👤 Giriş Yap
       </button>
       <div id="login-pop" style="display:none;position:absolute;top:40px;right:0;background:var(--sur);border:1px solid var(--bor);border-radius:var(--r);padding:14px;box-shadow:var(--sh);z-index:500;min-width:230px">
-        <div style="font-size:12.5px;color:var(--dim);margin-bottom:8px;line-height:1.5">E-postana giriş linki gönderelim, şifre yok.</div>
-        <input type="email" id="login-email" class="fi" placeholder="ornek@eposta.com" style="margin-bottom:8px;font-size:13px">
-        <button class="btnp" style="width:100%;padding:9px" onclick="sendMagicLink()">✉️ Link Gönder</button>
+        <form onsubmit="event.preventDefault();supaSignIn(this)">
+          <div style="font-size:12.5px;color:var(--dim);margin-bottom:8px;line-height:1.5">Kitaplığım’daki e-posta ve şifrenle gir.</div>
+          <input type="email" id="login-email" class="fi" placeholder="E-posta" aria-label="E-posta" autocomplete="username" required style="margin-bottom:8px;font-size:13px">
+          <input type="password" id="login-pw" class="fi" placeholder="Şifre" aria-label="Şifre" autocomplete="current-password" required style="margin-bottom:8px;font-size:13px">
+          <button class="btnp" style="width:100%;padding:9px">Giriş yap</button>
+        </form>
       </div>
       <div id="user-info" style="display:none;align-items:center;gap:7px">
         <div id="user-avatar" style="width:26px;height:26px;border-radius:50%;background:var(--gd);border:1.5px solid var(--gb);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--gold);flex-shrink:0"></div>
@@ -1101,7 +1105,7 @@ function openSettings(){
   document.getElementById('sg').value=S.keys.groq||'';
   document.getElementById('sync-note').textContent=!sbClient?'Verilerin bu tarayıcıda saklanıyor.'
     :sbUser?'☁️ Verilerin ve anahtarın hesabında saklanıyor: '+sbUser.email
-    :'☁️ Sağ üstten e-postanla giriş yap; verilerin ve anahtarın hesabında saklansın.';
+    :'☁️ Sağ üstten giriş yap; verilerin ve anahtarın hesabında saklansın.';
   document.getElementById('sov').classList.add('open');
 }
 function closeSett(){document.getElementById('sov').classList.remove('open');}
@@ -3196,8 +3200,9 @@ function showDfList(){
 // ═══════════ SUPABASE / CLOUD SYNC ═══════════
 // Supabase projesinin adresi ve herkese açık (publishable) anahtarı. Gizli değildir;
 // verileri supabase/setup.sql içindeki kurallar korur. service_role / secret anahtarı ASLA buraya yazma.
-const SUPABASE_URL='https://itgssirgwknwtiavccqi.supabase.co';
-const SUPABASE_KEY='sb_publishable_Ejj-FDN72Z8EH07VKedotA_dfPqdCP2';
+// Kitaplığım ve ana sayfayla aynı proje: aynı sitede oldukları için tek giriş hepsinde geçerli.
+const SUPABASE_URL='https://kcktuctinchhkxaaknsa.supabase.co';
+const SUPABASE_KEY='sb_publishable_9hAtzaKU8j53hi6K7GNrkw_cEF3WHEx';
 let sbClient=null,sbUser=null;
 let syncTimeout=null;
 let cloudReady=false; // bulut okunmadan üstüne yazma
@@ -3215,6 +3220,11 @@ function initSupabase(url,anonKey){
   try{
     if(!url||!anonKey)return;
     if(typeof supabase==='undefined'){console.warn('Supabase SDK not loaded');return;}
+    // Proje değiştiyse eski hesabın işareti geçersizdir; silinmezse cihazdaki veriler başkasının sanılır
+    if(localStorage.getItem('ea_proj')!==url){
+      localStorage.removeItem('ea_uid');localStorage.removeItem('ea_sync');
+      localStorage.setItem('ea_proj',url);
+    }
     sbClient=supabase.createClient(url,anonKey);
     sbClient.auth.onAuthStateChange((event,session)=>{
       const prev=sbUser?.id;
@@ -3253,21 +3263,23 @@ function updateUserUI(user){
   }
 }
 
-async function sendMagicLink(){
-  const email=document.getElementById('login-email').value.trim();
-  if(!email){toast('E-posta gir','er');return;}
+async function supaSignIn(form){
   if(!sbClient){toast('Bulut bağlantısı kurulamadı','er');return;}
+  const btn=form.querySelector('button'),pw=document.getElementById('login-pw');
+  btn.disabled=true;
   try{
-    const{error}=await sbClient.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+    const{error}=await sbClient.auth.signInWithPassword({email:document.getElementById('login-email').value.trim(),password:pw.value});
     if(error)throw error;
+    pw.value='';
     document.getElementById('login-pop').style.display='none';
-    toast('✓ Giriş linki e-postana gönderildi, kontrol et','ok');
-  }catch(e){toast('Hata: '+e.message,'er');}
+    toast('✓ Giriş yapıldı','ok');
+  }catch(e){toast(e.message==='Invalid login credentials'?'E-posta ya da şifre yanlış':'Hata: '+e.message,'er');}
+  finally{btn.disabled=false;}
 }
 
 async function supaSignOut(){
   if(!sbClient)return;
-  if(!confirm('Çıkış yapmak istediğine emin misin?'))return;
+  if(!confirm('Tüm uygulamalardan çıkış yapılacak. Emin misin?'))return;
   await sbClient.auth.signOut();
   toast('Çıkış yapıldı','in');
 }
