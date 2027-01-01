@@ -130,24 +130,29 @@ const AIS=[
     req:(key,sys,msgs,stream)=>['https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       {model:'claude-haiku-5-5',max_tokens:4096,system:sys,messages:msgs.map(({role,content})=>({role,content})),stream,output_config:{effort:'low'}}],
     text:d=>{if((d.stop_reason||d.delta?.stop_reason)==='refusal')throw new Error('Claude bu mesaja cevap vermedi, başka türlü yaz');return d.delta?.text||d.content?.filter(x=>x.type==='text').map(x=>x.text).join('');}}],
-  [/^(AIza|AQ\.)/,{name:'Gemini',video:true,models:['gemini-3.8-flash','gemini-3.5-flash-lite'], // ilki yoğunsa ikincisi
+  [/^(AIza|AQ\.)/,{name:'Gemini',video:true,models:['gemini-3.5-flash-lite','gemini-3.8-flash'], // ilki en hızlısı, yoğunsa öteki; videoda sıra tersine döner
     req:(key,sys,msgs,stream,model)=>['https://generativelanguage.googleapis.com/v1beta/models/'+model+':'+(stream?'streamGenerateContent?alt=sse':'generateContent'),{'x-goog-api-key':key},
-      {systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[...(m.video?[{file_data:{file_uri:m.video}}]:[]),{text:m.content}]})),generationConfig:{maxOutputTokens:msgs.some(m=>m.long)?8192:4096,thinkingConfig:{thinkingLevel:'low'},...(msgs.some(m=>m.video)?{mediaResolution:'MEDIA_RESOLUTION_LOW'}:{})}}],
+      {systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[...(m.video?[{file_data:{file_uri:m.video}}]:[]),{text:m.content}]})),generationConfig:{maxOutputTokens:msgs.some(m=>m.long)?8192:4096,thinkingConfig:{thinkingLevel:/lite/.test(model)?'minimal':'low'},...(msgs.some(m=>m.video)?{mediaResolution:'MEDIA_RESOLUTION_LOW'}:{})}}],
     text:d=>d.candidates?.[0]?.content?.parts?.filter(x=>!x.thought).map(x=>x.text||'').join('')}],
   [/^sk-/,openaiLike('ChatGPT','https://api.openai.com/v1/chat/completions','gpt-5.4-mini')]
 ];
 const aiKey=()=>S.keys.ai??S.keys.groq??'',aiOf=key=>AIS.find(([re])=>re.test(key))?.[1],aiReady=()=>!!aiKey();
-let slow=1;
+let slow=1,patience=8e3; // patience: bu süre içinde ses çıkmazsa öteki modele geçilir
 async function ai(msgs,sys,onText){
   const key=aiKey(),api=aiOf(key);
   if(!key)throw new Error('Önce ayarlardan yapay zekâ anahtarını gir');
   if(!api)throw new Error('Bu anahtar tanınmadı. Claude, Gemini, ChatGPT ya da Groq anahtarı gir');
-  const models=api.models||[''];let res;
+  const long=msgs.some(m=>m.long),models=long&&api.models?[...api.models].reverse():api.models||[''];let res;
   // Yoğunluk geçicidir: önce varsa öteki model, sonra kısa aralarla yeniden denenir
   for(const[i,wait]of[0,models[1]?0:1500,2500,4000].entries()){
     if(wait)await new Promise(ok=>setTimeout(ok,wait*slow));
     const[url,headers,body]=api.req(key,sys,msgs,!!onText,models[i%models.length]);
-    res=await fetch(url,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{throw Object.assign(new Error(api.name+' servisine ulaşılamadı, internetini kontrol et'),{later:1});});
+    const stop=new AbortController(),late=models[1]&&!long&&i<3?setTimeout(()=>stop.abort(),patience):0;
+    res=await fetch(url,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body),signal:stop.signal}).catch(()=>{
+      if(stop.signal.aborted)return null;
+      throw Object.assign(new Error(api.name+' servisine ulaşılamadı, internetini kontrol et'),{later:1});
+    });
+    clearTimeout(late);if(!res)continue;
     if(res.status<500&&!(res.status===429&&models[1]&&!i))break;
   }
   if(!res.ok){
