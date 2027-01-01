@@ -762,7 +762,7 @@ keep(v,b){const[w,m,ex,def]=JSON.parse(v);if(addWord(w,m,{ex:ex||'',def:def||''}
   harvest(){startReview(caught.filter(w=>w.meaning&&S.words.includes(w)));caught=[];keepR=true;go('kelimeler','tekrar');},
   checkR(){const v=$('#ra').value;if(!v.trim())return;R.a=v;speak(R.q[R.i].word);render();},
   dunno(){R.a='';speak(R.q[R.i].word);render();},
-  idea(v,b){const t=$('#say');t.value=b.textContent.replace('…','');t.focus();},
+  idea(v,b){const t=$('#say');t.value=b.textContent.replace('…','');grow(t);t.focus();},
   mic:(v,b)=>listen($('#say'),b),
   newChat(){if(confirm('Bu sohbet silinip boş sayfa açılsın mı?')){S.chat=[];S.testing=false;save();render();}},
   test(){if(!aiReady())return openSettings();if(busy)return;S.chat=[];S.testing=true;if(route.p!=='alex'){location.hash='#alex';setTimeout(()=>send('Merhaba, seviyemi ölçer misin?',1),60);}else send('Merhaba, seviyemi ölçer misin?',1);},
@@ -919,7 +919,11 @@ addEventListener('online',()=>{fillAt=0;fillWords();if(user&&localStorage.getIte
 
 // ─── Çizim ve olaylar
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true;},3200);}
-const grow=t=>{if(t.scrollHeight){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px';}};
+const grow=t=>{
+  if(!t.scrollHeight)return;
+  const y=scrollY,h=t.offsetHeight;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,156)+t.offsetHeight-t.clientHeight+'px';
+  if(t.offsetHeight!==h)scrollTo(0,y+t.offsetHeight-h); // kutu büyüdükçe Alex'in sorusu altında kalmasın
+};
 const toEnd=()=>scrollTo(0,document.body.scrollHeight);
 function render(){
   $('#pop')?.remove();
@@ -934,6 +938,7 @@ function onRoute(){
   tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?toEnd():scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
+document.addEventListener('mousedown',e=>{if(e.target.closest('.ask button'))e.preventDefault();}); // düğmeye basınca klavye kapanıp kutu kaymasın
 addEventListener('resize',()=>{if($('#ink'))setupInk();});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
