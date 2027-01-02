@@ -516,12 +516,13 @@ function reviewHtml(){
   if(!R)startReview();
   if(!R.q.length)return `<h1>Tekrar</h1><p>${S.words.length?'Bugün sulanacak kelime kalmadı.':'Tekrar için önce birkaç kelime bulalım.'}</p><a class="btn" href="#kelimeler/kesfet">Yeni kelime bul</a>`;
   if(R.i>=R.q.length)return `<h1>Tekrar bitti</h1><p class="redpen big">${R.ok}/${R.n} kelimeyi bildin</p><div class="garden">${STAGES.map((t,i)=>`<div>${drawing(i)}<b>${S.words.filter(w=>w.stage===i).length}</b><small>${t}</small></div>`).join('')}</div><div class="row">${due().length?'<button class="btn" data-a="again">Sonraki grup</button>':'<a class="btn" href="#bugun">Derse dön</a>'}</div>`;
-  const w=R.q[R.i],done=R.a!==null,back=done?R.back:backwards(w),top=`<div class="head"><h1>Tekrar</h1><span class="dim">${R.i+1}/${R.q.length}</span></div>`;
+  const w=R.q[R.i],done=R.a!==null,back=done?R.back:backwards(w);
   R.o??=choices(w);
-  const show=x=>back?x.word:x.meaning,good=R.a===w.word,said=`<p class="hand huge">${esc(w.word)}</p><button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button>`;
-  return top+`<div class="card quiz4"><p class="stage">${drawing(w.stage)}${STAGES[w.stage]}</p>${!back?said:''}${back?`<p class="mean">${esc(w.meaning)}</p>${gap(w)?`<p class="hand">${esc(gap(w))}</p>`:''}`:''}</div>
+  const show=x=>back?x.word:x.meaning,good=R.a===w.word,hear=`<button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button>`;
+  return `<div class="rev"><p class="stage">${drawing(w.stage)}${STAGES[w.stage]}<span>${R.i+1}/${R.q.length}</span></p>
+  ${back?`<p class="mean">${esc(w.meaning)}</p>${gap(w)?`<p class="hand">${esc(gap(w))}</p>`:''}`:`<p class="hand huge">${esc(w.word)}</p>${hear}`}
   <div class="opts">${R.o.map(x=>`<button data-a="choose" data-v="${esc(x.word)}"${done?' disabled':''} class="${done?(x.word===w.word?'ok':x.word===R.a?'bad':''):''}">${esc(show(x))}</button>`).join('')}</div>
-  ${done?`<div class="row"><button class="btn" data-a="nextR">Devam</button>${back?`<button class="link" data-a="hear" data-v="${esc(w.word)}">Dinle</button>`:''}</div><p class="redpen">${good?(R.was<w.stage?`Doğru! ${STAGES[w.stage]} oldu.`:'Doğru!'):`${STAGES[w.stage]} olarak kaldı, birazdan yine sorarım.`}</p>${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}`:'<button class="link soft" data-a="choose" data-v="">Bilmiyorum</button>'}`;
+  <div class="after">${done?`<p class="redpen">${good?(R.was<w.stage?`Doğru! ${STAGES[w.stage]} oldu.`:'Doğru!'):`${STAGES[w.stage]} olarak kaldı.`}</p><div class="row"><button class="btn" data-a="nextR">Devam</button>${back?hear:''}</div>${w.ex?`<p class="hand">${esc(w.ex)}</p>`:''}`:'<button class="link soft" data-a="choose" data-v="">Bilmiyorum</button>'}</div></div>`;
 }
 const same=(a,b)=>plain(a).join(' ')===plain(b).join(' ');
 function quizHtml(){
