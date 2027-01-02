@@ -248,7 +248,7 @@ Bir kuralı özellikle sorarsa en çok 2 cümle Türkçe açıkla, günlük haya
 
 TAM OLARAK bu sırayla ve bu etiketlerle yaz, gerekmeyen satırı hiç yazma:
 Önce etiketsiz 1-3 cümle sohbet (İngilizce).
-📝 Düzeltmeler: her hata ayrı satırda: öğrencinin yazdığı yanlış kelimeler → doğrusu — kısa, samimi Türkçe neden. Hata yoksa: Hata yok
+📝 Düzeltmeler: her hata ayrı satırda: öğrencinin yazdığı yanlış kelimeler → doğrusu — kısa, samimi Türkçe neden. Yalnızca yanlış olan 1-4 kelimeyi al, cümlenin tamamını asla yazma. Hata yoksa: Hata yok
 🌱 Bilmediğin: İngilizce kelime ya da ifade — Türkçe anlamı — kısa İngilizce örnek (yalnızca yukarıdaki durumda, her biri ayrı satırda)
 💡 Yeni ifade: günlük bir phrasal verb ya da kalıp — Türkçe anlamı — kısa İngilizce örnek
 ⭐ Puan: N/10 (öğrencinin son İngilizce cevabının anlaşılırlığı ve doğallığı; İngilizce yazmadıysa bu satırı yazma)
@@ -279,7 +279,8 @@ function parseAlex(txt){
   o.news=(o.fresh||'').split('\n').map(l=>l.replace(/^[\s•*-]+/,'').split(/\s+[—–-]\s+/)).filter(x=>x[0]&&x[1]&&x[0].length<40);
   return o;
 }
-// Öğrencinin cümlesinde yanlış yeri çizip doğrusunu üstüne yazar
+// Öğrencinin cümlesinde yanlış yeri çizip doğrusunu üstüne yazar. Düzeltme uzunsa üstüne sığmaz:
+// yalnızca altı çizilir, doğrusu aşağıdaki kırmızı notta okunur
 function marked(text,fixes=[]){
   const spots=[];
   for(const f of fixes){
@@ -288,7 +289,7 @@ function marked(text,fixes=[]){
     if(m&&!spots.some(s=>m.index<s.to&&m.index+m[0].length>s.at))spots.push({at:m.index,to:m.index+m[0].length,good:f.good});
   }
   spots.sort((a,b)=>a.at-b.at);let out='',i=0;
-  for(const s of spots){out+=esc(text.slice(i,s.at))+`<span class="fix"><ins>${esc(s.good)}</ins><del>${esc(text.slice(s.at,s.to))}</del></span>`;i=s.to;}
+  for(const s of spots){const was=esc(text.slice(s.at,s.to));out+=esc(text.slice(i,s.at))+(Math.max(s.good.length,was.length)>22?`<u>${was}</u>`:`<span class="fix"><ins>${esc(s.good)}</ins><del>${was}</del></span>`);i=s.to;}
   return{html:out+esc(text.slice(i)),n:spots.length};
 }
 function chatHtml(){
@@ -297,7 +298,7 @@ function chatHtml(){
     if(m.hide)return;
     if(m.role==='user'){
       const next=S.chat[i+1],p=next?.role==='assistant'&&!next.test?parseAlex(next.content):null,k=marked(m.content,p?.fixes);
-      h+=`<div class="mine${k.n?' has':''}"><span class="me">${k.html}</span>${p?.score?`<span class="score">${p.score}/10</span>`:''}</div>`;
+      h+=`<div class="mine${k.n?' has':''}">${p?.score?`<span class="score">${p.score}/10</span>`:''}<span class="me">${k.html}</span></div>`;
     }else if(m.note)h+=`<p class="redpen">${esc(m.content)}</p>`;
     else if(m.test)h+=`<p class="alex">${fmt(m.content)}</p>`;
     else h+=answerHtml(parseAlex(m.content));
@@ -334,11 +335,11 @@ async function send(text,hide){
   if(route.p==='alex')render();
   const live=()=>$('#live');
   if(live())live().innerHTML='<p class="alex dim">Alex yazıyor…</p>';
-  toEnd();
+  follow=true;toEnd();
   try{
     const ctx=S.chat.filter(m=>!m.note).slice(-16).map(({role,content})=>({role,content}));
     while(ctx[0]?.role==='assistant')ctx.shift();
-    const full=await ai(ctx,test?TEST:PROMPT(),t=>{if(live()){live().innerHTML=test?`<p class="alex">${fmt(t.replace(/RESULT:[\s\S]*/,''))}</p>`:answerHtml(parseAlex(t));toEnd();}});
+    const full=await ai(ctx,test?TEST:PROMPT(),t=>{if(live()){live().innerHTML=test?`<p class="alex">${fmt(t.replace(/RESULT:[\s\S]*/,''))}</p>`:answerHtml(parseAlex(t));toStart();}});
     if(!full.trim())throw new Error('Alex boş cevap verdi, yeniden dene');
     const r=test&&full.match(/RESULT:\s*(\{[\s\S]*\})/);
     if(r)finishTest(JSON.parse(r[1]));
@@ -358,7 +359,7 @@ async function send(text,hide){
     toast(e.message);busy=false;return;
   }
   busy=false;
-  if(route.p==='alex'){render();toEnd();}
+  if(route.p==='alex'){const y=scrollY;render();follow?toStart():scrollTo(0,y);}
   return true;
 }
 // Alex beklemez: günün ilk açılışında sohbeti kendisi başlatır, Bugün sayfasına üç ifade önerir.
@@ -438,7 +439,7 @@ alex(){
   if(route.s==='ceviri')return subs('alex',SUB.alex)+`<h1>Çeviri</h1>${needKey()}<label for="tr">Türkçe yaz</label><textarea id="tr" class="field" rows="3"></textarea><button class="btn" data-a="translate">İngilizceye çevir</button><div id="out"></div>`;
   if(route.s==='telaffuz')return subs('alex',SUB.alex)+`<h1>Telaffuz</h1>${needKey()}<label for="pw">İngilizce kelime</label><input id="pw" class="field" autocapitalize="off" data-enter="pron"><button class="btn" data-a="pron">Nasıl okunur?</button><div id="out"></div>`;
   const p=S.profile,empty=!S.chat.some(m=>!m.hide);
-  return subs('alex',SUB.alex)+`<div class="head"><h1>Coach Alex</h1><span class="links">${aiReady()&&!empty?'<button class="link" data-a="spark">Konu değiştir</button>':''}<button class="link" data-a="newChat"${empty?' hidden':''}>Yeni sayfa</button></span></div>
+  return subs('alex',SUB.alex)+`<div class="head"><h1>Alex</h1><span class="links">${aiReady()&&!empty?'<button class="link" data-a="spark">Konu değiştir</button>':''}<button class="link" data-a="newChat"${empty?' hidden':''}>Yeni sayfa</button></span></div>
   ${p?.currentTopic?`<p class="dim">Konu: ${esc(p.currentTopic)}, ${p.topicHits||0}/${GOAL} iyi cevap</p>`:''}
   ${needKey()}
   <div id="log">${empty?`<p class="alex">Selam! Aklına geleni İngilizce yaz, takıldığın yere Türkçesini koy. Gerisini birlikte hallederiz.</p>${p?'':`<p>Nereden başlayacağımızı bilmek için dört kısa soruyla seviyeni ölçebilirim.</p><button class="btn" data-a="test">Seviyemi ölç</button>`}<div class="ideas">${['Yesterday I ','My favourite film is ','Next weekend I am going to '].map(x=>`<button class="link hand" data-a="idea">${x}…</button>`).join('')}</div>`:chatHtml()}</div><div id="live" aria-live="polite"></div>
@@ -980,6 +981,16 @@ const grow=t=>{
   if(t.offsetHeight!==h)scrollTo(0,y+t.offsetHeight-h); // kutu büyüdükçe Alex'in sorusu altında kalmasın
 };
 const toEnd=()=>scrollTo(0,document.body.scrollHeight);
+// Alex'in son mesajının başını sekmelerin altına getirir; öğrencinin yazısı kısaysa o da üstte görünür.
+// Cevap yazılırken parmağıyla kaydırırsa sayfa artık kendi kendine oynamaz.
+let follow=false;
+function toStart(){
+  if(!follow)return;
+  const a=$('#live .alex')||$$('#log .alex').pop();if(!a)return toEnd();
+  const top=innerWidth<900?54:0,me=$$('#log .mine').pop(),r=me?.getBoundingClientRect(),near=r&&r.top<a.getBoundingClientRect().top&&r.height<=innerHeight*.28&&me===($('#live .alex')?$('#log').lastElementChild:a.previousElementSibling);
+  scrollTo(0,Math.max(0,(near?r.top:a.getBoundingClientRect().top)+scrollY-top-14));
+}
+for(const e of['touchmove','wheel'])addEventListener(e,()=>{follow=false;},{passive:true});
 function render(){
   $('#pop')?.remove();
   $('#page').innerHTML=V[route.p]();$('#page').dataset.p=route.p;
@@ -990,7 +1001,7 @@ function onRoute(){
   const[p,...s]=location.hash.slice(1).split('/');hush();rec?.stop();
   stopPlayer();const same=route.p===p;route={p:V[p]?p:'bugun',s:p==='video'?s[0]||'':s.join('/'),t:p==='video'?s[1]:0};playing=route.p==='video'?route.s:'';
   if(!keepR)R=null;keepR=false;asking=-1;prepErr='';prepLate=0;clearTimeout(prepTimer);if(!/^(oku\/(\d+|metin)|video\/.+)$/.test(route.p+'/'+route.s))caught=[];
-  tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?toEnd():scrollTo(0,0);
+  tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?(follow=true,toStart()):scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
 // Parmağı yana kaydırınca yandaki sayfa açılır. Ekranın kenarından başlayan hareket Safari'nin geri dönmesine kalır;
