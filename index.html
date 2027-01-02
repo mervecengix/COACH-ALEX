@@ -120,8 +120,12 @@ dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padd
 @media(min-width:900px){
  body:has(.film){grid-template-columns:220px minmax(0,1500px)}
  #page:has(.film){padding:6px 24px 96px 40px}#page:has(.film)::before{left:20px}#page:has(.film) .head{min-height:40px}
- .watch{display:grid;grid-template-columns:minmax(0,max(420px,calc((100dvh - 206px)*16/9))) minmax(290px,1fr);gap:20px;align-items:start}
+ .watch{--rest:206px;display:grid;grid-template-columns:minmax(0,max(420px,calc((100dvh - var(--rest))*16/9))) minmax(190px,1fr);gap:20px;align-items:start}.watch:has(.ask-v){grid-template-columns:minmax(0,max(420px,calc((100dvh - var(--rest))*16/9))) minmax(290px,1fr)}
  .film,.film .screen{max-width:none}.film{margin:0 0 16px}.ask-v{margin:0;padding:8px 14px 12px;line-height:26px}.ask-v .mean{font-size:20px;line-height:27px}
+}
+/* Klavyesi olan bilgisayarda düğme yok: boşluk, F, oklar ve M. Videonun altında yalnızca ince çubuk kalır */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+ .watch{--rest:140px}.keys{display:none}.bar{padding:0 10px}#sk{height:30px}.film:fullscreen .bar{display:none}
 }
 </style>
 </head>
@@ -132,7 +136,7 @@ dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padd
 <dialog id="settings" aria-label="Ayarlar"></dialog>
 <p id="toast" role="status" hidden></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="content.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="content.js?v=19"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

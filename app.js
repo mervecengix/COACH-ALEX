@@ -801,7 +801,7 @@ const A={
     if(!player?.playVideo)return;
     if(running)return player.pauseVideo();
     if(answered()){asking=-1;drawAsk();}
-    const p=player;p.playVideo();setTimeout(()=>{if(player===p&&!running)toast('İlk seferinde videonun üstündeki oynat işaretine dokun, sonra bu düğme çalışır');},2500);
+    const p=player;p.playVideo();setTimeout(()=>{if(player===p&&!running)toast('İlk seferinde videonun üstündeki oynat işaretine dokun');},2500);
   },
   skip(n){if(!player?.seekTo)return;player.seekTo(Math.max(0,Math.min(now()+ +n,(player.getDuration?.()||1e9)-1)),true);setTimeout(drawBar,150);},
   mute(x,b){if(!player?.mute)return;const off=b.getAttribute('aria-pressed')!=='true';off?player.mute():player.unMute();b.setAttribute('aria-pressed',off);b.setAttribute('aria-label',off?'Sesi aç':'Sesi kapat');},
@@ -1059,6 +1059,17 @@ async function signIn(f){
   if(error)return toast(error.message==='Invalid login credentials'?'E-posta ya da şifre yanlış':'Giriş yapılamadı: '+error.message);
   A.close();toast('Giriş yapıldı');
 }
+// Video sayfasında klavye: boşluk başlatır/durdurur, F tam ekran, oklar 5 saniye, M ses
+document.addEventListener('keydown',e=>{
+  if(route.p!=='video'||!route.s||!player?.playVideo||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||document.querySelector('dialog[open]'))return;
+  const t=e.target,k=e.key.toLowerCase(),sk=t.id==='sk';
+  if(!sk&&t.closest?.('input,textarea,select')||t.closest?.('button,a,summary')&&t.matches(':focus-visible')&&k===' ')return;
+  const act={' ':()=>A.playPause(),f:()=>A.full(),m:()=>A.mute('',$('#mu')),...(sk?{}:{arrowleft:()=>A.skip(-5),arrowright:()=>A.skip(5)})}[k];
+  if(!act)return;
+  e.preventDefault();if(!sk&&t!==document.body)t.blur?.();if(!e.repeat||k.startsWith('arrow'))act();
+});
+// Videoya tıklayınca klavye YouTube'un penceresine geçer; tuşlar çalışmaya devam etsin diye sayfaya geri alınır
+addEventListener('blur',()=>setTimeout(()=>{const f=document.activeElement;if(f?.tagName==='IFRAME'&&!ytUi()&&$('.film')?.contains(f)&&$('.film').matches(':hover')){f.blur();window.focus();}},150));
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing)return;
   if(e.target.id==='say'&&!e.shiftKey){e.preventDefault();send(e.target.value);}
