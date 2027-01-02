@@ -624,9 +624,9 @@ function videosHtml(){
 function toFilm(){const f=$('.film');scrollTo({top:f&&innerWidth<=600?Math.max(0,f.parentNode.parentNode.querySelector('.head').getBoundingClientRect().bottom+scrollY-54):0,behavior:'smooth'});}
 function watchHtml(v){
   return `<div class="head"><a class="link" href="#video">Videolarım</a><a class="link soft" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">YouTube'da aç</a></div>
-  <div class="watch"><div class="film"><div class="screen"><div id="player"></div></div><button id="pp" class="btn" data-a="playPause" disabled>Başlat</button></div><div><p id="vErr" class="redpen" role="alert"></p><div id="vq" aria-live="polite">${askHtml(v)}</div></div></div>
+  <div class="watch"><div class="film"><div class="screen"><div id="player"></div></div><div class="bar"><div class="seek"><span id="t0">0:00</span><input id="sk" type="range" min="0" max="1" value="0" step="1" aria-label="Videoda ilerle"><span id="t1">0:00</span></div><div class="keys"><button data-a="skip" data-v="-10" aria-label="10 saniye geri">−10</button><button id="pp" class="btn" data-a="playPause" disabled>Başlat</button><button data-a="skip" data-v="10" aria-label="10 saniye ileri">+10</button><button id="mu" data-a="mute" aria-label="Sesi kapat" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>${document.fullscreenEnabled?`<button data-a="full" aria-label="Tam ekran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`:''}</div></div></div><div><p id="vErr" class="redpen" role="alert"></p><div id="vq" aria-live="polite">${askHtml(v)}</div></div></div>
   <div class="spread"><section><h2>Takıldığın kelime</h2><label for="vw">Duyduğunu yaz, bahçene ekeyim, anlamını da bulayım</label><input id="vw" class="field hand" autocapitalize="off" autocomplete="off" spellcheck="false" data-enter="catchWord"><button class="btn" data-a="catchWord">Bahçeme ek</button><div id="vc">${caughtHtml(v)}</div>
-  <div class="row"><button class="btn ghost" data-a="watched">İzledim</button>${aiReady()?'<button class="link" data-a="talkVideo">Alex\'le konuş</button>':''}</div></section>
+  <div class="row"><button class="btn ghost" data-a="watched">İzledim</button>${aiReady()?'<button class="link" data-a="talkVideo">Alex\'le konuş</button>':''}</div><p class="dim">Hız, kalite ya da altyazı ayarı için <button class="link soft" data-a="ytUi">${ytUi()?'YouTube düğmelerini gizle':'YouTube düğmelerini göster'}</button></p></section>
   <section id="vp">${phrasesHtml(v)}</section></div><section id="vt">${scriptHtml(v)}</section>`;
 }
 const caughtHtml=v=>{const l=S.words.filter(w=>w.vid===v.id).reverse();return l.length?`<ul class="caught">${l.map(w=>`<li>${drawing(w.stage)}<span class="hand">${esc(w.word)}: ${esc(mean(w))}</span><button class="link" data-a="jump" data-v="${w.at||0}">${clock(w.at||0)}</button></li>`).join('')}</ul>`:'';};
@@ -651,6 +651,15 @@ function askHtml(v){
 }
 const answered=()=>asking>=0&&thisVideo()?.qs?.[asking]?.a!==undefined;
 function ppText(){if($('#pp'))$('#pp').textContent=running?'Durdur':answered()?'Videoya devam':'Başlat';}
+// Çubuk ve düğmeler videonun altında durur; YouTube'un kendi düğmeleri görüntüyü kapattığı için gizlidir, isteyen açar
+const ytUi=()=>localStorage.getItem('ea_ytui')==='1';
+let dragging=false;
+function drawBar(){
+  const s=$('#sk');if(!s||!player?.getDuration)return;
+  const d=Math.floor(player.getDuration()||0);if(!d)return;
+  s.max=d;if(!dragging)s.value=now();
+  const at=+s.value;s.style.setProperty('--p',at/d*100+'%');s.setAttribute('aria-valuetext',clock(at));$('#t0').textContent=clock(at);$('#t1').textContent=clock(d);
+}
 const drawAsk=()=>{ppText();const v=thisVideo();if(v&&$('#vq'))$('#vq').innerHTML=askHtml(v);};
 function ask(v,i){
   asking=i;try{player?.pauseVideo?.();}catch{}
@@ -711,11 +720,11 @@ async function startPlayer(){
   const from=+route.t||(v.done?0:v.pos||0);
   try{await loadYT();}catch(e){if($('#vErr'))$('#vErr').textContent=e.message;return;}
   if(route.s!==v.id||!$('#player')||player)return;
-  player=new YT.Player('player',{videoId:v.id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,hl:'tr',cc_lang_pref:'en',start:from,origin:location.origin},
-    events:{onReady:()=>{if($('#pp'))$('#pp').disabled=false;},onStateChange:e=>{running=e.data===1||e.data===3;ppText();},onError:e=>{if(!$('#vErr'))return;$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';if([100,101,150].includes(e.data))$('#vErr').insertAdjacentHTML('beforeend','<br><button class="btn" data-a="nextTip">Başka video aç</button>');}}});
+  player=new YT.Player('player',{videoId:v.id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,hl:'tr',cc_lang_pref:'en',...(ytUi()?{}:{controls:0,cc_load_policy:1}),start:from,origin:location.origin},
+    events:{onReady:()=>{if($('#pp'))$('#pp').disabled=false;drawBar();},onStateChange:e=>{running=e.data===1||e.data===3;ppText();drawBar();},onError:e=>{if(!$('#vErr'))return;$('#vErr').textContent=VIDEO_ERR[e.data===150?101:e.data]||'Video açılamadı.';if([100,101,150].includes(e.data))$('#vErr').insertAdjacentHTML('beforeend','<br><button class="btn" data-a="nextTip">Başka video aç</button>');}}});
   let n=0,last=-1;
-  ticker=setInterval(()=>{
-    const t=now();if(!t)return;
+  dragging=false;ticker=setInterval(()=>{
+    drawBar();const t=now();if(!t||dragging)return;
     if(++n%10===0){v.pos=t;write('ea_vid',S.videos);}
     // Yalnızca az önce geçilen soru sorulur; atlanan yerlerin soruları "Şimdi sor" ile gelir
     const k=asking<0&&v.qs?v.qs.findIndex(q=>q.a===undefined&&q.t&&t>=q.t&&t<q.t+8):-1;if(k>=0)ask(v,k);
@@ -794,6 +803,10 @@ const A={
     if(answered()){asking=-1;drawAsk();}
     const p=player;p.playVideo();setTimeout(()=>{if(player===p&&!running)toast('İlk seferinde videonun üstündeki oynat işaretine dokun, sonra bu düğme çalışır');},2500);
   },
+  skip(n){if(!player?.seekTo)return;player.seekTo(Math.max(0,Math.min(now()+ +n,(player.getDuration?.()||1e9)-1)),true);setTimeout(drawBar,150);},
+  mute(x,b){if(!player?.mute)return;const off=b.getAttribute('aria-pressed')!=='true';off?player.mute():player.unMute();b.setAttribute('aria-pressed',off);b.setAttribute('aria-label',off?'Sesi aç':'Sesi kapat');},
+  full(){document.fullscreenElement?document.exitFullscreen():$('.film').requestFullscreen().catch(()=>toast('Tam ekran açılamadı'));},
+  ytUi(){const y=scrollY;localStorage.setItem('ea_ytui',ytUi()?'0':'1');stopPlayer();route.t=0;render();scrollTo(0,innerWidth<=600?0:y);toast(ytUi()?'YouTube düğmeleri açıldı':'YouTube düğmeleri gizlendi');},
   goOn(){asking=-1;drawAsk();try{player?.playVideo?.();}catch{}},
   again20(t){asking=-1;drawAsk();A.jump(t);},
   watched(){const v=thisVideo(),q=v.qs?.findIndex(x=>x.a===undefined)??-1;if(q>=0&&!v.rest){v.rest=1;toast('Bitirmeden kalan sorulara bakalım');return ask(v,q);}v.done=1;S.reading.listens=(S.reading.listens||0)+1;bump('v');const n=caught.filter(w=>w.meaning&&S.words.includes(w));if(n.length){toast(`${n.length} kelime yakaladın, hemen bir tekrar edelim`);A.harvest();}else{go('video');toast('İzledin olarak işaretlendi');}},
@@ -1004,6 +1017,9 @@ function onRoute(){
   tool='';T=null;render();route.p==='alex'&&!route.s&&S.chat.length?(follow=true,toStart()):scrollTo(0,0);
 }
 addEventListener('hashchange',onRoute);
+// Çubuk sürüklenirken video yerinde kalır, bırakınca oraya gider
+document.addEventListener('input',e=>{if(e.target.id==='sk'){dragging=true;drawBar();}});
+document.addEventListener('change',e=>{if(e.target.id==='sk'){player?.seekTo?.(+e.target.value,true);setTimeout(()=>{dragging=false;drawBar();},400);}});
 // Parmağı yana kaydırınca yandaki sayfa açılır. Ekranın kenarından başlayan hareket Safari'nin geri dönmesine kalır;
 // video açıkken, kalemle çizerken, kutuda yazı varken ve yana kayan yerlerde sayfa değişmez.
 const PAGES=['bugun','alex','kelimeler','oku','video'];let swipe=null;
