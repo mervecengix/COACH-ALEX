@@ -111,11 +111,17 @@ dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padd
  .ask:focus-within,.ask:has(textarea:not(:placeholder-shown),.mic[data-s]){flex-wrap:wrap;justify-content:flex-end}.ask:focus-within textarea,.ask:has(.mic[data-s]) textarea,.ask textarea:not(:placeholder-shown){flex:1 0 100%}}
 @media(min-width:900px){
  #page:has(.rev){padding:16px 96px 4px;min-height:calc(100dvh - 56px)}
- .watch{display:grid;grid-template-columns:1.5fr 1fr;gap:28px;align-items:start}.ask-v{padding:8px 16px}
  body{display:grid;grid-template:56px 1fr/220px minmax(0,1100px);column-gap:0;background:linear-gradient(90deg,var(--cover) 220px,var(--desk) 220px)}header{grid-column:1/-1}
  nav{align-self:start;display:block;height:auto;padding:32px 0}nav a{display:block;text-align:start;padding:0 28px;font-size:18px;line-height:52px}nav a[aria-current]{height:auto;line-height:52px;margin-left:14px;padding-left:14px;border-radius:10px 0 0 10px;box-shadow:none}
  #page{grid-column:2;padding:32px 56px 96px 96px}#page::before{left:72px}.spread{display:grid;grid-template-columns:1.15fr 1fr;gap:72px}.spread section:last-child h2:first-child{margin-top:16px}.ask{bottom:20px}#toast{bottom:24px}.subs{margin-right:0}
  #log,.ask{max-width:760px}
+}
+/* Bilgisayarda video, düğmeleriyle birlikte ekrana sığan en büyük boyda; soru yanında durur */
+@media(min-width:900px){
+ body:has(.film){grid-template-columns:220px minmax(0,1500px)}
+ #page:has(.film){padding:6px 24px 96px 40px}#page:has(.film)::before{left:20px}#page:has(.film) .head{min-height:40px}
+ .watch{display:grid;grid-template-columns:minmax(0,max(420px,calc((100dvh - 206px)*16/9))) minmax(290px,1fr);gap:20px;align-items:start}
+ .film,.film .screen{max-width:none}.film{margin:0 0 16px}.ask-v{margin:0;padding:8px 14px 12px;line-height:26px}.ask-v .mean{font-size:20px;line-height:27px}
 }
 </style>
 </head>
@@ -126,7 +132,7 @@ dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padd
 <dialog id="settings" aria-label="Ayarlar"></dialog>
 <p id="toast" role="status" hidden></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="content.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="content.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
