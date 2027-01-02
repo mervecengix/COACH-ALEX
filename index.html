@@ -52,11 +52,13 @@ nav a{flex:1 1 auto;padding:0 4px;text-align:center;text-decoration:none;font-we
 .slip{background:var(--mark);padding:16px 20px;margin:16px 0;max-width:560px}[data-dark="1"] .slip{color:#fff}
 
 .alex{margin-top:32px}.note{margin-top:32px}.ideas{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin-top:32px}
-.mine{color:var(--me);font:400 23px/32px Kalam,cursive;margin-top:32px;padding-right:96px;position:relative;min-height:96px;overflow-wrap:anywhere;white-space:pre-wrap}
+.mine{color:var(--me);font:400 23px/32px Kalam,cursive;margin-top:32px;position:relative;min-height:96px;display:flow-root;overflow-wrap:anywhere;white-space:pre-wrap}
 /* Öğrencinin yazısı: koyu sayfada sarı kalem, beyaz sayfada sarı okunmadığı için sarı fosforlu */
 .me{background:linear-gradient(transparent 18%,var(--pen) 18% 88%,transparent 88%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.fix{display:inline-block;position:relative;line-height:32px;padding-top:32px}.fix ins{position:absolute;left:50%;top:7px;transform:translateX(-50%) rotate(-3deg);color:var(--red);text-decoration:none;white-space:nowrap}.fix del{text-decoration-color:var(--red);text-decoration-thickness:3px}
-.score{position:absolute;right:0;top:0;width:80px;height:80px;border:3.5px solid var(--red);border-radius:52% 48% 55% 45%;color:var(--red);background:var(--paper);font:700 25px/74px Kalam,cursive;text-align:center;transform:rotate(-8deg)}
+.fix{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:bottom;line-height:32px;max-width:100%}.fix ins{transform:translateY(7px) rotate(-3deg);color:var(--red);text-decoration:none}.me u{text-decoration:underline wavy var(--red) 1.5px;text-underline-offset:4px}.fix del{text-decoration-color:var(--red);text-decoration-thickness:3px}
+.score{float:right;margin:0 0 8px 14px;width:80px;height:80px;border:3.5px solid var(--red);border-radius:52% 48% 55% 45%;color:var(--red);background:var(--paper);font:700 25px/74px Kalam,cursive;text-align:center;transform:rotate(-8deg)}
+/* Hiçbir yazı sayfayı ekrandan geniş yapamasın; yazı kutusunun altından ve arkasından metin görünmesin */
+#page{overflow-x:clip}#page[data-p=alex]{overflow:clip}.ask{isolation:isolate}.ask::before{content:"";position:absolute;z-index:-1;inset:-14px -22px -180px -15px;background:linear-gradient(transparent,var(--paper) 12px)}.ask::after{content:"";position:absolute;z-index:-1;inset:-2.5px;border:2.5px solid var(--ink);border-radius:12px;background:var(--paper)}
 .ask{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));margin:32px 0 0;background:var(--paper);border:2.5px solid var(--ink);border-radius:12px;display:flex;align-items:flex-end;gap:14px;padding:5px 6px 5px 14px}.ask textarea{flex:1;border:solid transparent;border-width:9px 0;outline:0;background:none;resize:none;color:var(--me);font-size:16px;line-height:26px;padding:0;border-radius:0}.ask:focus-within{outline:3px solid var(--red);outline-offset:2px}.ask .btn{margin:0;min-height:44px;padding:0 16px}.ask .link{min-height:44px}
 /* Alex sayfasında yazılar bir tık küçük; kutunun yazısı 16px altına inmez, yoksa iPhone sayfayı yakınlaştırır */
 #page[data-p=alex]{font-size:16px}#page[data-p=alex] h2{font-size:18px}#page[data-p=alex] :is(.hand,.redpen){font-size:19px}#page[data-p=alex] .mine{font-size:20px}
@@ -120,7 +122,7 @@ dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);padd
 <dialog id="settings" aria-label="Ayarlar"></dialog>
 <p id="toast" role="status" hidden></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="content.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="content.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
